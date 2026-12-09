@@ -1,0 +1,14 @@
+# changelog
+
+the field journal. dates are approximate, like everything in archaeology.
+
+## 0.1.0
+
+- first dig.
+- `dig`: the excavation report. finds by layer (this week, this month, this year, older) and by kind, with each kind's size and the folder it would go home to. the deepest find and what it last said. zips that are mostly photos. `--json` for every find.
+- `sort`: documents, images, audio, video and cad files go to the folders `user-dirs.dirs` names, cad and 3d files to a `cad` shelf inside documents. moves nothing without `--apply`, asks before it does, leaves anything touched in the last day, and never overwrites: a taken name becomes `name (2).ext`.
+- `interview`: the finds untouched for a year (or `--older-than`), one at a time, each saying its last words first: a pdf's title (utf-16 and octal-escaped ones too, since that's how half the turkish pdfs store theirs), an office file's title or first paragraph, a spreadsheet's sheets, a text file's first real line, a zip's contents, a png's size. then keep, trash, skip, open, or, for a zip of photos, hand it to paper-exorcist first.
+- the trash is the freedesktop trash, `.trashinfo` and all, so the file manager can restore from it.
+- `undo`: every move goes into a field journal, and `undo` puts the last run back. a find whose old spot is taken waits for the next undo; one that's gone for good (trash emptied) is forgotten instead of blocking the rest.
+- files are read with `O_NOATIME`, so asking a file for its last words doesn't make it look recently opened.
+- english and turkish, a man page in both, tab completion, and `--demo` for a downloads folder that isn't yours.

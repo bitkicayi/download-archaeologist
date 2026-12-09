@@ -1,0 +1,148 @@
+.TH DOWNLOAD-ARCHAEOLOGIST 1 "2026-12-10" "download-archaeologist 0.1.0" "Kullanıcı Komutları"
+.nh
+.ad l
+.SH AD
+download-archaeologist \- indirilenler klasörünü türe ve yaşa göre düzenle, kimsenin açmadıklarını sorgula
+.SH KULLANIM
+.B download-archaeologist
+.RB [ \-\-lang " {" en | tr }]
+.RB [ \-\-demo ]
+.RI [ komut ]
+.RI [ seçenekler ]
+.SH AÇIKLAMA
+.B download-archaeologist
+indirilenler klasörünü kazar
+.RI ( ~/.config/user\-dirs.dirs
+dosyasının gösterdiği klasör, örneğin
+.IR ~/İndirilenler ),
+her dosyayı kimsenin açmadığı ya da değiştirmediği süreye göre tarihler ve
+belgeleri, resimleri, müziği, videoları ve cad dosyalarını ait oldukları
+klasörlere gönderir.
+Kod, arşiv, kurulum dosyaları ve geri kalanlar kalır; onlar tek tek
+değerlendirilir.
+.PP
+Sadece indirilenler klasörünün en üst seviyesi kazılır; içindeki klasörlere ve
+hâlâ inmekte olan dosyalara
+.RI ( .part ,
+.IR .crdownload )
+dokunulmaz.
+Hiçbir dosyanın üzerine yazılmaz: alınmış bir ad
+.I "ad (2).uzantı"
+olur.
+Her taşıma bir saha günlüğüne yazılır ve
+.B undo
+son çalıştırmayı geri alır.
+Dosyalar erişim zamanları güncellenmeden okunur; yani birine bakmak onu açmış
+sayılmaz.
+.B archaeologist
+aynı programın kısa adıdır.
+.SH KOMUTLAR
+.TP
+.B dig
+Varsayılan.
+Kazı raporu: her katmanda (bu hafta, bu ay, bu yıl, daha eski) kaç buluntu
+olduğu, her türün boyutu ve nereye gideceği, en eski buluntu ve çoğu fotoğraf
+olan zip dosyaları.
+.B \-\-json
+onun yerine her buluntuyu yazar.
+.TP
+.B sort
+Her buluntunun nereye gideceğini gösterir: belgeler belgeler klasörüne,
+görseller resimlere, ses müziğe, video videolara, cad ve 3b dosyaları belgelerin
+içindeki
+.I cad
+klasörüne.
+.B \-\-apply
+olmadan hiçbir şey taşımaz; o da önce sorar
+.RB ( \-\-yes
+sormaz).
+Son
+.BI \-\-settle " GÜN"
+gün içinde dokunulan her şey kalır (varsayılan 1): hâlâ kullanılıyor.
+.B \-\-all
+klasör başına beş değil, her dosyayı listeler.
+.I user\-dirs.dirs
+içinde kapatılmış bir klasöre hiçbir şey gönderilmez.
+.TP
+.B interview
+En eskisinden başlayarak, en az
+.BI \-\-older\-than " GÜN"
+gündür (varsayılan 365) dokunulmamış dosyalar, tek tek.
+Her biri önce son sözlerini söyler: bir pdf'in başlığı, bir belgenin başlığı ya
+da ilk paragrafı, bir tablonun sayfa adları, bir metin dosyasının ilk satırı, bir
+zip'in içindekiler, bir resmin boyutları.
+Sonra:
+.B k
+saklar (klasörüne gönderir, klasörü yoksa yerinde bırakır),
+.B t
+çöpe atar (dosya yöneticisinin geri getirebildiği freedesktop çöp kutusuna),
+.B s
+geçer,
+.B o
+açar,
+.B q
+bitirir.
+Çoğu fotoğraf olan bir zip için
+.B p
+onu
+.BR paper\-exorcist (1)
+aracına verir; fotoğraflardan zip'in yanına bir pdf yapılır, zip'in kendisi
+yine de bir karar bekler.
+.TP
+.B undo
+Son
+.B sort
+ya da
+.BR interview 'in
+taşıdığı ya da çöpe attığı her şeyi, sorduktan sonra bulunduğu yere geri koyar.
+Yerinde yeni bir dosya olan bir buluntu bir sonraki
+.BR undo 'yu
+bekler; bırakıldığı yerde artık olmayan bir buluntu (çöp boşaltılmış) geri
+gelemez ve unutulur.
+.SH ORTAK SEÇENEKLER
+.TP
+.BR \-\-lang " {" en | tr }
+Arayüz dili.
+.TP
+.B \-\-demo
+Onun yerine geçici bir klasördeki uydurma bir indirilenler klasörünü kaz.
+Her şey gerçekten olur, sadece senin dosyalarına değil; klasör komut bitince
+silinir.
+.SH ÇIKIŞ DURUMU
+.B 0
+tamam,
+.B 1
+bir taşıma ya da geri alma başarısız oldu,
+.B 2
+kullanım hatası.
+.SH ORTAM
+.TP
+.B DA_LANG
+.B en
+ya da
+.BR tr ;
+yoksa
+.BR LC_ALL ,
+.B LC_MESSAGES
+ve
+.B LANG
+belirler.
+.TP
+.B NO_COLOR
+Renkleri kapatır.
+.SH DOSYALAR
+.TP
+.I ~/.config/user\-dirs.dirs
+İndirilenler, belgeler, resimler, müzik ve videolar klasörlerinin yeri.
+.TP
+.I ~/.local/state/download\-archaeologist/journal.jsonl
+Saha günlüğü: her çalıştırma için bir satır, içinde her taşıma.
+.TP
+.I ~/.local/share/Trash
+Çöpe atılan buluntuların gittiği yer, her biri
+.I .trashinfo
+dosyasıyla.
+.SH AYRICA BAKINIZ
+.BR xdg\-user\-dirs (1),
+.BR paper\-exorcist (1),
+.BR partition\-therapist (8)

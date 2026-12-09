@@ -1,0 +1,25 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  excavation:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: summon the dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pyflakes groff-base man-db
+      - name: lint
+        run: make lint
+      - name: test
+        run: make test
+      - name: install and uninstall leave nothing behind
+        run: |
+          make install PREFIX=/tmp/da
+          DA_LANG=en /tmp/da/bin/download-archaeologist --demo | grep -q "17 finds"
+          make uninstall PREFIX=/tmp/da
+          test -z "$(find /tmp/da -type f)"

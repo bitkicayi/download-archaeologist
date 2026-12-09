@@ -1,0 +1,143 @@
+.TH DOWNLOAD-ARCHAEOLOGIST 1 "2026-12-10" "download-archaeologist 0.1.0" "User Commands"
+.nh
+.ad l
+.SH NAME
+download-archaeologist \- sort the downloads folder by kind and age, and interview what nobody opened
+.SH SYNOPSIS
+.B download-archaeologist
+.RB [ \-\-lang " {" en | tr }]
+.RB [ \-\-demo ]
+.RI [ command ]
+.RI [ options ]
+.SH DESCRIPTION
+.B download-archaeologist
+digs through the downloads folder (the one
+.I ~/.config/user\-dirs.dirs
+names, such as
+.IR ~/İndirilenler ),
+dates every file by how long nobody opened or changed it, and sends documents,
+pictures, music, videos and cad files to the folders they belong in.
+Code, archives, installers and the rest stay, to be judged one at a time.
+.PP
+Only the top level of the downloads folder is dug; folders in it are left
+alone, and so are files still being downloaded
+.RI ( .part ,
+.IR .crdownload ).
+Nothing is ever overwritten: a name that is taken becomes
+.IR "name (2).ext" .
+Every move is written to a field journal, and
+.B undo
+puts the last run back.
+Files are read without updating their access time, so looking at one does not
+count as opening it.
+.B archaeologist
+is a shorter name for the same program.
+.SH COMMANDS
+.TP
+.B dig
+The default.
+The excavation report: how many finds lie in each layer (this week, this
+month, this year, older), each kind with its size and where it would go, the
+oldest find, and zip files that are mostly photos.
+.B \-\-json
+prints every find instead.
+.TP
+.B sort
+Shows where each find would go: documents to the documents folder, images to
+pictures, audio to music, video to videos, cad and 3d files to
+.I cad
+inside documents.
+Moves nothing without
+.BR \-\-apply ,
+which asks first
+.RB ( \-\-yes
+does not).
+Anything touched in the last
+.BI \-\-settle " DAYS"
+days stays (default 1): it is still in use.
+.B \-\-all
+lists every file, not five per folder.
+A folder that is switched off in
+.I user\-dirs.dirs
+receives nothing.
+.TP
+.B interview
+One find at a time, oldest first, for files untouched for at least
+.BI \-\-older\-than " DAYS"
+days (default 365).
+Each says its last words first: a pdf's title, a document's title or first
+paragraph, a spreadsheet's sheet names, the first line of a text file, what a
+zip holds, an image's size.
+Then:
+.B k
+keeps it (sends it to its folder, or leaves it where it is if it has none),
+.B t
+moves it to the trash, the freedesktop one your file manager can restore from,
+.B s
+skips it,
+.B o
+opens it, and
+.B q
+stops.
+For a zip that is mostly photos,
+.B p
+hands it to
+.BR paper\-exorcist (1),
+which makes a pdf of the photos next to it; the zip itself still gets a verdict.
+.TP
+.B undo
+Puts everything the last
+.B sort
+or
+.B interview
+moved or trashed back where it was found, after asking.
+A spot that has a new file in it is left alone and the find waits for the next
+.BR undo ;
+a find that is no longer where it was put (the trash was emptied) cannot come
+back and is forgotten.
+.SH COMMON OPTIONS
+.TP
+.BR \-\-lang " {" en | tr }
+Interface language.
+.TP
+.B \-\-demo
+Dig through a made\-up downloads folder in a temporary directory instead.
+Everything really happens, just not to your files, and the directory is
+removed when the command ends.
+.SH EXIT STATUS
+.B 0
+fine,
+.B 1
+a move or an undo failed,
+.B 2
+usage error.
+.SH ENVIRONMENT
+.TP
+.B DA_LANG
+.B en
+or
+.BR tr ;
+otherwise taken from
+.BR LC_ALL ,
+.B LC_MESSAGES
+and
+.BR LANG .
+.TP
+.B NO_COLOR
+Turns colors off.
+.SH FILES
+.TP
+.I ~/.config/user\-dirs.dirs
+Where the downloads, documents, pictures, music and videos folders are.
+.TP
+.I ~/.local/state/download\-archaeologist/journal.jsonl
+The field journal: one line per run, every move in it.
+.TP
+.I ~/.local/share/Trash
+Where trashed finds go, each with its
+.I .trashinfo
+file.
+.SH SEE ALSO
+.BR xdg\-user\-dirs (1),
+.BR paper\-exorcist (1),
+.BR partition\-therapist (8)
