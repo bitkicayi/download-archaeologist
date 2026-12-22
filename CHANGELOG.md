@@ -2,7 +2,7 @@
 
 the field journal. dates are approximate, like everything in archaeology.
 
-## unreleased
+## 0.2.0
 
 - copies: `dig` notices files that repeat another one byte for byte, whatever they're called, and `interview --copies` asks about just those. any find with an identical twin says where the twin is. `dig --json` has `copy_of`.
 - rules: `~/.config/download-archaeologist/rules` says where a name goes (`*fatura* -> ~/Belgeler/faturalar`, `*.iso -> stay`), before its kind does.

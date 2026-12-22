@@ -141,6 +141,8 @@ indirilenler klasörünü kazar, her dosyayı en son ne zaman açıldığına ya
 
 hiçbir şeyi sormadan taşımaz, hiçbir dosyanın üzerine yazmaz, her taşımayı saha günlüğüne yazar ve `undo` ile hepsini geri koyar. çöp, nautilus'un geri getirebildiği gerçek çöp kutusudur. arayüz sistem dili türkçeyse kendiliğinden türkçedir; `--lang tr` ya da `DA_LANG=tr` ile de seçilir. `man download-archaeologist` türkçe man sayfasını da bulur.
 
+iki kere indirdiklerini adına değil içine bakarak bulur (`interview --copies`), en büyüklerden başlatabilir (`--larger-than 100mb`), kurulu bir paketin `.deb`'ini tanır. nereye ne gideceğini `~/.config/download-archaeologist/rules` dosyasına kendin yazabilirsin (`*fatura* -> ~/Belgeler/faturalar`). `remind --weekly` de her pazartesi kaç eski buluntu kaldığını söyler, hiçbir şeyi taşımadan.
+
 ## for the next archaeologist
 
 ```bash

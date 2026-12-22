@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "download-archaeologist"
-version = "0.1.0"
+version = "0.2.0"
 description = "digs through your downloads folder, dates every layer, and sends the finds home. the rest gets an interview."
 readme = "README.md"
 license = {text = "MIT"}
