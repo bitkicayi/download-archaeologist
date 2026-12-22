@@ -110,6 +110,18 @@ A spot that has a new file in it is left alone and the find waits for the next
 .BR undo ;
 a find that is no longer where it was put (the trash was emptied) cannot come
 back and is forgotten.
+.TP
+.B remind
+Says in one line how many finds were untouched for at least
+.BI \-\-older\-than " DAYS"
+days (default 365), and moves nothing.
+.B \-\-notify
+says it as a desktop notification, or not at all if there are none.
+.B \-\-weekly
+installs a systemd user timer that does that every monday at 10:00, or the next
+time the computer is on;
+.B \-\-stop
+removes it.
 .SH RULES
 .I ~/.config/download\-archaeologist/rules
 says where a name goes, before its kind does.
@@ -178,6 +190,11 @@ Your own rules, if you wrote any.
 .I ~/.local/state/download\-archaeologist/journal.jsonl
 The field journal: one line per move, written as it happens, so a run that was
 cut short can be undone too.
+.TP
+.I ~/.config/systemd/user/download\-archaeologist\-remind.timer
+The weekly reminder, with its
+.IR .service ,
+if you asked for one.
 .TP
 .I ~/.local/share/Trash
 Where trashed finds go, each with its

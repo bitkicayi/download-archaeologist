@@ -10,8 +10,8 @@ import subprocess
 import sys
 from collections import defaultdict
 
-from . import (__version__, i18n, last_words, moves, packages, plan as planmod, rules as rulesmod, strata, twins,
-               xdg)
+from . import (__version__, i18n, last_words, moves, packages, plan as planmod, remind, rules as rulesmod, strata,
+               twins, xdg)
 from .i18n import _
 
 PROG = "download-archaeologist"
@@ -392,6 +392,35 @@ def cmd_undo(a, site):
     return EXIT_OK if not skipped else EXIT_ERR
 
 
+# ---------------------------------------------------------------- remind
+
+def cmd_remind(a, site):
+    if a.weekly or a.stop:
+        if site.demo:
+            say(dim(_("demo_remind")))
+            return EXIT_OK
+        try:
+            if a.weekly:
+                remind.turn_on(site.home, i18n.lang(), a.older_than)
+                say(paint(_("remind_on"), "32"))
+            else:
+                say(_("remind_off") if remind.turn_off(site.home) else _("remind_was_off"))
+        except remind.NoTimer as e:
+            err(_(str(e)))
+            return EXIT_ERR
+        return EXIT_OK
+    old = [f for f in strata.dig(site.downloads)[0] if f.days >= a.older_than]
+    if not old:
+        if not a.notify:                            # no news isn't worth a notification
+            say(_("nobody_old", d=a.older_than))
+        return EXIT_OK
+    message = _("remind_count", n=len(old), size=human(sum(f.size for f in old)), d=a.older_than)
+    if not (a.notify and remind.notify(_("remind_title"), message + "\n" + _("remind_next"))):
+        say(message)                                # nobody at the desk: the timer's journal keeps it
+        say(dim(_("remind_next")))
+    return EXIT_OK
+
+
 # ---------------------------------------------------------------- parser
 
 def build_parser():
@@ -423,10 +452,16 @@ def build_parser():
     s.add_argument("--larger-than", type=size, metavar="SIZE", help=_("h_larger"))
     s = cmd("undo", "c_undo")
     s.add_argument("-y", "--yes", action="store_true", help=_("h_yes"))
+    s = cmd("remind", "c_remind")
+    s.add_argument("--older-than", type=int, default=365, metavar="DAYS", help=_("h_older_remind"))
+    s.add_argument("--notify", action="store_true", help=_("h_notify"))
+    g = s.add_mutually_exclusive_group()
+    g.add_argument("--weekly", action="store_true", help=_("h_weekly"))
+    g.add_argument("--stop", action="store_true", help=_("h_stop"))
     return ap
 
 
-COMMANDS = {"dig": cmd_dig, "sort": cmd_sort, "interview": cmd_interview, "undo": cmd_undo}
+COMMANDS = {"dig": cmd_dig, "sort": cmd_sort, "interview": cmd_interview, "undo": cmd_undo, "remind": cmd_remind}
 
 
 def main(argv=None):

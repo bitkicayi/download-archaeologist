@@ -113,6 +113,19 @@ Yerinde yeni bir dosya olan bir buluntu bir sonraki
 .BR undo 'yu
 bekler; bırakıldığı yerde artık olmayan bir buluntu (çöp boşaltılmış) geri
 gelemez ve unutulur.
+.TP
+.B remind
+En az
+.BI \-\-older\-than " GÜN"
+gündür (varsayılan 365) dokunulmamış kaç buluntu olduğunu tek satırda söyler,
+hiçbir şey taşımaz.
+.B \-\-notify
+bunu masaüstü bildirimi olarak söyler; hiç yoksa susar.
+.B \-\-weekly
+bunu her pazartesi 10:00'da ya da bilgisayar bir sonraki açılışında yapan bir
+systemd kullanıcı zamanlayıcısı kurar;
+.B \-\-stop
+onu kaldırır.
 .SH KURALLAR
 .I ~/.config/download\-archaeologist/rules
 bir adın nereye gideceğini türünden önce söyler.
@@ -183,6 +196,11 @@ Yazdıysan, kendi kuralların.
 .I ~/.local/state/download\-archaeologist/journal.jsonl
 Saha günlüğü: her taşıma için bir satır, taşındığı anda yazılır; yarıda kesilen
 bir çalıştırma da geri alınabilir.
+.TP
+.I ~/.config/systemd/user/download\-archaeologist\-remind.timer
+İstediysen haftalık hatırlatma,
+.I .service
+dosyasıyla birlikte.
 .TP
 .I ~/.local/share/Trash
 Çöpe atılan buluntuların gittiği yer, her biri

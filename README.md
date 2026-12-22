@@ -18,7 +18,7 @@ make install
 
 `make install` puts it in `~/.local/bin` with a man page (`man download-archaeologist`) and tab completion. `archaeologist` works too, because nobody types the long one twice. open a new terminal for the tab to wake up.
 if your terminal still forgets the command, add `$HOME/.local/bin` to its `PATH`.
-`make uninstall` sends it back to the university. or skip installation and run `python3 -m download_archaeologist` from the clone.
+`make uninstall` sends it back to the university (`remind --stop` first, if you had it visit weekly). or skip installation and run `python3 -m download_archaeologist` from the clone.
 
 it's python 3.10 and the standard library. no pip, no virtualenv, no root.
 
@@ -48,6 +48,10 @@ download-archaeologist interview --copies
 
 # changed your mind. the last sort or interview, put back exactly where it was found
 download-archaeologist undo
+
+# how many old ones are down there, in one line. --weekly says it every monday, --stop ends that
+download-archaeologist remind
+download-archaeologist remind --weekly
 
 # every find as json, for when you'd rather dig yourself
 download-archaeologist dig --json

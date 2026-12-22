@@ -23,7 +23,7 @@ _download_archaeologist() {
 
     local common="--lang --demo -h --help"
     if [[ -z $cmd ]]; then
-        COMPREPLY=($(compgen -W "dig sort interview undo $common --version" -- "$cur"))
+        COMPREPLY=($(compgen -W "dig sort interview undo remind $common --version" -- "$cur"))
         return
     fi
     local opts=""
@@ -32,6 +32,7 @@ _download_archaeologist() {
         sort) opts="--apply -y --yes --settle --all" ;;
         interview) opts="--older-than --copies --kind --larger-than" ;;
         undo) opts="-y --yes" ;;
+        remind) opts="--older-than --notify --weekly --stop" ;;
     esac
     COMPREPLY=($(compgen -W "$opts $common" -- "$cur"))
 }
