@@ -73,6 +73,14 @@ If an identical file is still around, it says where.
 .B \-\-copies
 interviews only the files that repeat another one byte for byte, whatever their
 name or age.
+.BI \-\-kind " KIND"
+narrows it down to one kind (document, image, audio, video, cad, code, archive,
+installer, other; repeat it for more), and
+.BI \-\-larger\-than " SIZE"
+to files of at least that size
+.RB ( 100mb ,
+.BR 1.5g ),
+biggest first.
 Then:
 .B k
 keeps it (sends it to its folder, or leaves it where it is if it has none),

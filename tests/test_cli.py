@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import tempfile
 import unittest
 from unittest import mock
@@ -103,6 +104,23 @@ class Cli(unittest.TestCase):
         r = self.cli("interview", "--older-than", "9999")
         self.assertIn("untouched for 9999 days", r.stdout)
         self.assertIn("500 days down", r.stdout)
+
+    def test_interview_by_kind_and_size(self):
+        put(f"{self.dl}/big.iso", b"x" * 3000, age=400)
+        put(f"{self.dl}/bigger.zip", b"x" * 5000, age=400)
+        asked = lambda *a: re.findall(r"\] (\S+)", self.cli("interview", *a, stdin="s\n" * 9).stdout)  # noqa: E731
+        self.assertEqual(asked("--kind", "installer"), ["big.iso", "setup.deb"])
+        self.assertEqual(asked("--larger-than", "2kb"), ["bigger.zip", "big.iso"])
+        self.assertEqual(asked("--kind", "installer", "--kind", "document", "--larger-than", "1"),
+                         ["big.iso", "syllabus.pdf", "setup.deb"])
+        self.assertIn("nothing like that", self.cli("interview", "--kind", "video").stdout)
+        r = self.cli("interview", "--larger-than", "huge", lang="tr")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("geçersiz değer: 'huge'", r.stderr)
+
+    def test_sizes(self):
+        self.assertEqual([cli.size(s) for s in ("700", "2k", "1.5 KB", "1,5g", "100MiB")],
+                         [700, 2048, 1536, 1610612736, 104857600])
 
     def test_turkish(self):
         r = self.cli(lang="tr")

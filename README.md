@@ -40,6 +40,9 @@ download-archaeologist interview
 # a shallower dig
 download-archaeologist interview --older-than 60
 
+# only the big installers, biggest first
+download-archaeologist interview --kind installer --larger-than 100mb
+
 # the ones you downloaded twice, however fresh. compared byte for byte, not by name
 download-archaeologist interview --copies
 

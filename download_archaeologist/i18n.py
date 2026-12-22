@@ -102,6 +102,10 @@ MSG: dict[str, tuple[str, str]] = {
     "h_all": ("list every file, not five per folder", "klasör başına beş değil, her dosyayı listele"),
     "h_older": ("interview files untouched for at least DAYS days (default 365)",
                 "en az DAYS gündür dokunulmamış dosyaları sorgula (varsayılan 365)"),
+    "h_kind": ("only this kind (more than once for more kinds): {kinds}",
+               "sadece bu tür (birden çok tür için tekrarla): {kinds}"),
+    "h_larger": ("only files of at least SIZE (100mb, 1.5g), biggest first",
+                 "sadece en az SIZE olan dosyalar (100mb, 1.5g), en büyükten başlayarak"),
     "h_copies": ("interview the files that repeat another one byte for byte, however old",
                  "yaşına bakmadan, bir başkasının birebir aynısı olan dosyaları sorgula"),
 
@@ -181,6 +185,9 @@ MSG: dict[str, tuple[str, str]] = {
 
     # ---- interview
     "nobody_old": ("nothing here has been untouched for {d} days.", "burada {d} gündür dokunulmamış bir şey yok."),
+    "nobody_like_that": ("no copies like that here.", "burada öyle bir kopya yok."),
+    "nobody_like_that_old": ("nothing like that here has been untouched for {d} days. --older-than digs shallower.",
+                             "burada {d} gündür dokunulmamış öyle bir şey yok. --older-than daha sığ kazar."),
     "nobody_old_hint": ("the deepest find is {d} days down. --older-than digs shallower.",
                         "en derindeki buluntu {d} gün aşağıda. --older-than daha sığ kazar."),
     "no_copies": ("nothing here is a copy of anything else here.", "burada başka bir dosyanın kopyası olan bir şey yok."),

@@ -7,7 +7,7 @@ _download_archaeologist() {
     cmd=""
     for ((i = 1; i < COMP_CWORD; i++)); do
         case ${COMP_WORDS[i]} in
-            --lang|--settle|--older-than) ((i++)) ;;
+            --lang|--settle|--older-than|--kind|--larger-than) ((i++)) ;;
             -*) ;;
             *) cmd=${COMP_WORDS[i]}; break ;;
         esac
@@ -17,6 +17,8 @@ _download_archaeologist() {
         --lang) COMPREPLY=($(compgen -W "en tr" -- "$cur")); return ;;
         --settle) COMPREPLY=($(compgen -W "1 3 7" -- "$cur")); return ;;
         --older-than) COMPREPLY=($(compgen -W "30 60 90 180 365" -- "$cur")); return ;;
+        --kind) COMPREPLY=($(compgen -W "document image audio video cad code archive installer other" -- "$cur")); return ;;
+        --larger-than) COMPREPLY=($(compgen -W "10mb 100mb 500mb 1gb" -- "$cur")); return ;;
     esac
 
     local common="--lang --demo -h --help"
@@ -28,7 +30,7 @@ _download_archaeologist() {
     case $cmd in
         dig) opts="--json" ;;
         sort) opts="--apply -y --yes --settle --all" ;;
-        interview) opts="--older-than --copies" ;;
+        interview) opts="--older-than --copies --kind --larger-than" ;;
         undo) opts="-y --yes" ;;
     esac
     COMPREPLY=($(compgen -W "$opts $common" -- "$cur"))

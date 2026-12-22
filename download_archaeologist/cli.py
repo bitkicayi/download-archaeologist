@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -49,6 +50,14 @@ def human(n: int) -> str:
             return f"{n:.0f} {unit}" if unit == "b" else f"{n:.1f} {unit}"
         n /= 1024
     return f"{n:.1f} gb"
+
+
+def size(s: str) -> int:
+    """100mb, 1.5g, 700k or plain bytes. ValueError otherwise (argparse shows it)."""
+    m = re.fullmatch(r"(\d+(?:[.,]\d+)?)\s*([kmgt]?)i?b?", s.strip().lower())
+    if not m:
+        raise ValueError(s)
+    return int(float(m[1].replace(",", ".")) * 1024 ** " kmgt".index(m[2] or " "))
 
 
 def pad(s: str, width: int) -> str:
@@ -277,6 +286,13 @@ def cmd_interview(a, site):
             return EXIT_OK
     else:
         cands = [f for f in finds if f.days >= a.older_than]
+    if a.kind or a.larger_than:
+        cands = [f for f in cands if (not a.kind or f.kind in a.kind) and f.size >= (a.larger_than or 0)]
+        if not cands:
+            say(_("nobody_like_that") if a.copies else _("nobody_like_that_old", d=a.older_than))
+            return EXIT_OK
+    if a.larger_than:
+        cands.sort(key=lambda f: -f.size)           # it's about the space, so the biggest speak first
     if not cands:
         say(_("nobody_old", d=a.older_than))
         if a.older_than > 30 and finds:
@@ -397,6 +413,9 @@ def build_parser():
     s = cmd("interview", "c_interview")
     s.add_argument("--older-than", type=int, default=365, metavar="DAYS", help=_("h_older"))
     s.add_argument("--copies", action="store_true", help=_("h_copies"))
+    s.add_argument("--kind", choices=KIND_ORDER, action="append", metavar="KIND",
+                   help=_("h_kind", kinds=", ".join(KIND_ORDER)))
+    s.add_argument("--larger-than", type=size, metavar="SIZE", help=_("h_larger"))
     s = cmd("undo", "c_undo")
     s.add_argument("-y", "--yes", action="store_true", help=_("h_yes"))
     return ap
