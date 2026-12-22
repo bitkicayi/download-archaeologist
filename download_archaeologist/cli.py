@@ -13,7 +13,7 @@ from . import __version__, i18n, last_words, moves, plan as planmod, strata, xdg
 from .i18n import _
 
 PROG = "download-archaeologist"
-EXIT_OK, EXIT_ERR, EXIT_USAGE = 0, 1, 2
+EXIT_OK, EXIT_ERR, EXIT_USAGE, EXIT_INTERRUPTED = 0, 1, 2, 130
 KIND_ORDER = ["document", "image", "audio", "video", "cad", "code", "archive", "installer", "other"]
 
 
@@ -136,6 +136,14 @@ def _confirm(a, question=None):
     return ans in _("yes_answers").split(",")
 
 
+def _open_journal(site, what):
+    try:
+        return moves.Journal(site.home, what)
+    except OSError as e:
+        err(paint(_("journal_closed", path=site.t(moves.journal_path(site.home)), err=e.strerror or e), "31"))
+        return None
+
+
 def cmd_sort(a, site):
     finds, _folders, _partial = strata.dig(site.downloads)
     steps, stay = planmod.make(finds, site.dirs, settle=a.settle)
@@ -165,19 +173,29 @@ def cmd_sort(a, site):
     if not _confirm(a):
         say(_("cancelled"))
         return EXIT_OK
-    done, failed = [], []
-    for s in steps:
+    failed, interrupted = [], False
+    journal = _open_journal(site, "sort")
+    if not journal:
+        return EXIT_ERR
+    with journal:
         try:
-            done.append(moves.Entry(s.find.path, moves.move(s.find.path, s.to), "move"))
-        except (OSError, moves.Refused) as e:
-            failed.append((s.find, e))
-    moves.write_session(site.home, done, "sort")
-    say(paint(_("sorted", n=len(done)), "32"))
+            for s in steps:
+                try:
+                    journal.move(s.find.path, s.to)
+                except (OSError, moves.Refused) as e:
+                    failed.append((s.find, e))
+        except KeyboardInterrupt:
+            interrupted = True
+    if interrupted:
+        say()
+        say(_("sort_interrupted", n=journal.count, total=len(steps)))
+    else:
+        say(paint(_("sorted", n=journal.count), "32"))
     for f, e in failed:
         err(paint(_("move_failed", name=f.name, err=getattr(e, "strerror", None) or e), "31"))
-    if done:
+    if journal.count:
         say(dim(_("undo_hint")))
-    return EXIT_ERR if failed else EXIT_OK
+    return EXIT_INTERRUPTED if interrupted else EXIT_ERR if failed else EXIT_OK
 
 
 # ---------------------------------------------------------------- interview
@@ -190,14 +208,13 @@ def _exorcise(site, f):
     pdf = moves.free_name(os.path.dirname(f.path), os.path.splitext(f.name)[0] + ".pdf")
     if site.demo:
         say(dim(_("demo_exorcist", cmd=f"paper-exorcist -o '{os.path.basename(pdf)}' '{f.name}'")))
-        return None
+        return
     say(dim(_("exorcising", name=f.name)))
     r = subprocess.run([_paper_exorcist(), "-o", pdf, f.path])
     if r.returncode == 0 and os.path.exists(pdf):
         say(paint(_("exorcised", pdf=site.t(pdf)), "32"))
-        return pdf
-    err(_("exorcise_failed", rc=r.returncode))
-    return None
+    else:
+        err(_("exorcise_failed", rc=r.returncode))
 
 
 def _ask(prompt, keys):
@@ -221,7 +238,10 @@ def cmd_interview(a, site):
         return EXIT_OK
     say(bold(_("interview_title", n=len(cands), d=a.older_than)))
     say(dim(_("interview_keys")))
-    log, kept, trashed, skipped = [], 0, 0, 0
+    kept, trashed, skipped = 0, 0, 0
+    journal = _open_journal(site, "interview")
+    if not journal:
+        return EXIT_ERR
     try:
         for i, f in enumerate(cands, 1):
             if not os.path.exists(f.path):
@@ -247,9 +267,7 @@ def cmd_interview(a, site):
                         subprocess.Popen(["xdg-open", f.path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     continue
                 if choice == "p":
-                    pdf = _exorcise(site, f)
-                    if pdf:
-                        log.append(moves.Entry("", pdf, "made"))
+                    _exorcise(site, f)
                     continue                       # the zip still needs a verdict
                 break
             if choice == "q":
@@ -260,21 +278,22 @@ def cmd_interview(a, site):
                 continue
             try:
                 if choice == "k":
-                    log.append(moves.Entry(f.path, moves.move(f.path, to), "move"))
+                    journal.move(f.path, to)
                     kept += 1
                     say("       " + paint(_("sent_home", dir=site.t(to)), "32"))
                 else:
-                    log.append(moves.Entry(f.path, moves.trash(f.path, site.home), "trash"))
+                    journal.trash(f.path)
                     trashed += 1
                     say("       " + paint(_("buried"), "33"))
             except (OSError, moves.Refused) as e:
                 err("       " + paint(_("move_failed", name=f.name, err=getattr(e, "strerror", None) or e), "31"))
     except KeyboardInterrupt:
         say()
-    moves.write_session(site.home, [e for e in log if e.how != "made"], "interview")
+    finally:
+        journal.close()
     say()
     say(_("interview_done", kept=kept, trashed=trashed, skipped=skipped))
-    if any(e.how != "made" for e in log):
+    if journal.count:
         say(dim(_("undo_hint")))
     return EXIT_OK
 
@@ -361,7 +380,7 @@ def main(argv=None):
     try:
         return COMMANDS[a.cmd](a, site)
     except KeyboardInterrupt:
-        return 130
+        return EXIT_INTERRUPTED
     except BrokenPipeError:
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return EXIT_OK

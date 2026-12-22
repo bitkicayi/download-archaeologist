@@ -1,8 +1,12 @@
+import contextlib
+import io
 import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 
+from download_archaeologist import cli, moves
 from tests.helpers import home_with, put, run_cli
 
 
@@ -55,6 +59,30 @@ class Cli(unittest.TestCase):
         self.assertIn("2 finds are back", r.stdout)
         self.assertTrue(os.path.exists(f"{self.dl}/syllabus.pdf"))
         self.assertIn("journal is empty", self.cli("undo", "--yes").stdout)
+
+    def test_sort_stopped_halfway_can_be_undone(self):
+        real, calls = moves.move, []
+
+        def second_one_is_interrupted(src, to):
+            if calls:
+                raise KeyboardInterrupt
+            calls.append(src)
+            return real(src, to)
+        out = io.StringIO()
+        with mock.patch.object(moves, "move", second_one_is_interrupted), mock.patch.dict(os.environ, HOME=self.home), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(cli.main(["sort", "--apply", "--yes", "--lang", "en"]), 130)
+        self.assertIn("1 of 2 finds had already gone home", out.getvalue())
+        self.assertFalse(os.path.exists(calls[0]))
+        self.assertIn("1 finds are back", self.cli("undo", "--yes").stdout)
+        self.assertTrue(os.path.exists(calls[0]))
+
+    def test_no_journal_no_dig(self):
+        put(f"{self.home}/.local/state/download-archaeologist", b"a file where the folder should be")
+        r = self.cli("sort", "--apply", "--yes")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("nothing moved", r.stderr)
+        self.assertTrue(os.path.exists(f"{self.dl}/syllabus.pdf"))
 
     def test_interview(self):
         r = self.cli("interview", stdin="k\nt\n")

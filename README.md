@@ -58,7 +58,7 @@ download-archaeologist --demo
 - **fresh finds stay.** anything touched in the last day is still in use, and `sort` leaves it (`--settle DAYS` to change that).
 - **nothing is ever overwritten.** a name that's taken at the destination becomes `name (2).ext`.
 - **the trash is the real trash.** `interview`'s trash is the freedesktop one, with a `.trashinfo` for each file, so nautilus can restore them too.
-- **everything is written down.** every move goes into a field journal (`~/.local/state/download-archaeologist/journal.jsonl`), and `undo` reads it backwards. if someone moved into a find's old spot in the meantime, that find waits instead of evicting them.
+- **everything is written down.** every move goes into a field journal the moment it happens (`~/.local/state/download-archaeologist/journal.jsonl`), and `undo` reads it backwards. if someone moved into a find's old spot in the meantime, that find waits instead of evicting them.
 
 ## where the finds go
 
