@@ -103,6 +103,34 @@ Yerinde yeni bir dosya olan bir buluntu bir sonraki
 .BR undo 'yu
 bekler; bırakıldığı yerde artık olmayan bir buluntu (çöp boşaltılmış) geri
 gelemez ve unutulur.
+.SH KURALLAR
+.I ~/.config/download\-archaeologist/rules
+bir adın nereye gideceğini türünden önce söyler.
+Her satırda bir kural, ilk uyan kazanır;
+.B #
+yorum başlatır:
+.PP
+.nf
+.RS
+*fatura* \-> ~/Belgeler/faturalar
+*.ino    \-> ~/Arduino
+*.iso    \-> stay
+.RE
+.fi
+.PP
+Sol taraf dosya adının tamamı için bir kabuk kalıbıdır
+.RB ( * ,
+.BR ? ,
+.BR [abc] );
+büyük küçük harf fark etmez.
+Sağ taraf
+.B ~/
+ya da
+.B /
+ile başlayan bir klasör ya da
+.BR stay 'dir
+(kalır).
+İkisi de olmayan bir satır, hiçbir şey taşınmadan programı durdurur.
 .SH ORTAK SEÇENEKLER
 .TP
 .BR \-\-lang " {" en | tr }
@@ -118,7 +146,7 @@ tamam,
 .B 1
 bir taşıma ya da geri alma başarısız oldu,
 .B 2
-kullanım hatası.
+kullanım hatası ya da anlamsız bir kural.
 .SH ORTAM
 .TP
 .B DA_LANG
@@ -138,6 +166,9 @@ Renkleri kapatır.
 .TP
 .I ~/.config/user\-dirs.dirs
 İndirilenler, belgeler, resimler, müzik ve videolar klasörlerinin yeri.
+.TP
+.I ~/.config/download\-archaeologist/rules
+Yazdıysan, kendi kuralların.
 .TP
 .I ~/.local/state/download\-archaeologist/journal.jsonl
 Saha günlüğü: her taşıma için bir satır, taşındığı anda yazılır; yarıda kesilen

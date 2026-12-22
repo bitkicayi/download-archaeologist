@@ -80,6 +80,19 @@ the ones that stay are the ones a rule can't judge: an installer you'll need aga
 
 a zip that is mostly photos is noticed, and if [paper-exorcist](https://github.com/bitkicayi/paper-exorcist) is installed the interview offers to turn it into a pdf first (`p`), so the lecture survives even if the zip doesn't.
 
+## your own rules
+
+the table is what an archaeologist would guess. you know better: write it in `~/.config/download-archaeologist/rules`, one per line, and the first that matches wins over the table.
+
+```
+# a name on the left, a folder on the right. * is anything
+*fatura*  ->  ~/Belgeler/faturalar
+*.ino     ->  ~/Arduino
+*.iso     ->  stay
+```
+
+big and small letters don't matter, and neither does which i you used, so `*fatura*` finds `FATURASI.PDF` too. folders are made when something moves in. a line that makes no sense stops the dig before anything moves, instead of guessing.
+
 ## last words
 
 before each verdict, the find speaks:

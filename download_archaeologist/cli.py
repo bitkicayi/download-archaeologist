@@ -9,7 +9,7 @@ import subprocess
 import sys
 from collections import defaultdict
 
-from . import __version__, i18n, last_words, moves, plan as planmod, strata, twins, xdg
+from . import __version__, i18n, last_words, moves, plan as planmod, rules as rulesmod, strata, twins, xdg
 from .i18n import _
 
 PROG = "download-archaeologist"
@@ -60,10 +60,20 @@ class Site:
     def __init__(self, home, demo=False):
         self.home, self.demo = home, demo
         self.dirs = xdg.user_dirs(home)
+        self._rules = None
 
     @property
     def downloads(self):
         return self.dirs["DOWNLOAD"]
+
+    @property
+    def rules(self):
+        if self._rules is None:                 # read when first needed: `undo` works whatever they say
+            self._rules = rulesmod.load(self.home)
+        return self._rules
+
+    def destination(self, find):
+        return planmod.destination(find, self.dirs, self.rules)
 
     def t(self, path):
         return xdg.tilde(path, self.home)
@@ -78,6 +88,10 @@ def cmd_dig(a, site):
         say(json.dumps({"downloads": site.downloads, "folders": folders, "in_progress": partial,
                         "finds": [f.as_json() for f in finds]}, indent=2, ensure_ascii=False))
         return EXIT_OK
+    by_kind, by_rule = defaultdict(list), defaultdict(list)
+    for f in finds:
+        rule = rulesmod.match(f.name, site.rules)
+        (by_rule[rule] if rule else by_kind[f.kind]).append(f)
     say(bold(_("report_title", dir=site.t(site.downloads))))
     if not finds:
         say(_("empty_site"))
@@ -94,18 +108,26 @@ def cmd_dig(a, site):
     for name, _limit in strata.LAYERS:
         fs = by_layer.get(name, [])
         say("  " + pad(_("layer_" + name), 16) + pad(str(len(fs)), 8) + (human(sum(f.size for f in fs)) if fs else dim("·")))
-    say()
-    say(dim("  " + pad(_("col_kind"), 16) + pad(_("col_finds"), 8) + pad(_("col_size"), 11) + _("col_home")))
-    by_kind = defaultdict(list)
-    for f in finds:
-        by_kind[f.kind].append(f)
+
+    def heading(col):
+        say()
+        say(dim("  " + pad(_(col), 16) + pad(_("col_finds"), 8) + pad(_("col_size"), 11) + _("col_home")))
+    if by_kind:
+        heading("col_kind")
     for k in KIND_ORDER:
         fs = by_kind.get(k)
         if not fs:
             continue
-        to = planmod.destination(fs[0], site.dirs)
+        to = site.destination(fs[0])
         where = "→ " + site.t(to) if to else dim(_("stays"))
         say("  " + pad(_("kind_" + k), 16) + pad(str(len(fs)), 8) + pad(human(sum(f.size for f in fs)), 11) + where)
+    if by_rule:
+        heading("col_rule")
+    for r in dict.fromkeys(site.rules):
+        fs = by_rule.get(r)
+        if fs:
+            say("  " + pad(r.pattern, 16) + pad(str(len(fs)), 8) + pad(human(sum(f.size for f in fs)), 11) +
+                ("→ " + site.t(r.to) if r.to else dim(_("stays_by_rule"))))
     say()
     oldest = finds[0]
     words = last_words.of(oldest.path)
@@ -116,7 +138,7 @@ def cmd_dig(a, site):
     if copies:
         say(_("copies", n=len(copies), size=human(sum(f.size for f in copies)),
               names=", ".join(f.name for f in copies[:3]) + (" …" if len(copies) > 3 else "")))
-    steps, _stay = planmod.make(finds, site.dirs)
+    steps, _stay = planmod.make(finds, site.dirs, rules=site.rules)
     old = sum(1 for f in finds if f.days >= 365)
     say()
     if steps:
@@ -152,7 +174,7 @@ def _open_journal(site, what):
 
 def cmd_sort(a, site):
     finds, _folders, _partial = strata.dig(site.downloads)
-    steps, stay = planmod.make(finds, site.dirs, settle=a.settle)
+    steps, stay = planmod.make(finds, site.dirs, settle=a.settle, rules=site.rules)
     if not steps:
         say(_("nothing_to_sort"))
         return EXIT_OK
@@ -168,7 +190,7 @@ def cmd_sort(a, site):
             say("      " + f.name + dim(f"  · {_('days_short', d=f.days)}"))
         if len(fs) > len(shown):
             say("      " + dim(_("and_more", n=len(fs) - len(shown))))
-    young = sum(1 for f in stay if f.days < a.settle and planmod.destination(f, site.dirs))
+    young = sum(1 for f in stay if f.days < a.settle and site.destination(f))
     say()
     if young:
         say(dim(_("sort_young", n=young, d=a.settle)))
@@ -244,6 +266,7 @@ def _twin_still_here(f, finds, where):
 
 
 def cmd_interview(a, site):
+    site.rules                                      # a bad one stops us before the first question
     finds, _folders, _partial = strata.dig(site.downloads)
     twins.mark(finds)
     where = {f.name: f.path for f in finds}         # where each find is now; the trashed ones drop out
@@ -269,7 +292,7 @@ def cmd_interview(a, site):
         for i, f in enumerate(cands, 1):
             if not os.path.exists(f.path):
                 continue
-            to = planmod.destination(f, site.dirs)
+            to = site.destination(f)
             say()
             say(f"{dim(f'[{i}/{len(cands)}]')} {bold(f.name)}")
             say("       " + dim(_("one_" + f.kind) + " · " + human(f.size) + " · " + _("untouched", d=f.days)))
@@ -407,6 +430,9 @@ def main(argv=None):
         site = Site(os.path.expanduser("~"))
     try:
         return COMMANDS[a.cmd](a, site)
+    except rulesmod.BadRule as e:
+        err(_("bad_rule", path=site.t(rulesmod.rules_path(site.home)), line=e.line, text=e.text))
+        return EXIT_USAGE
     except KeyboardInterrupt:
         return EXIT_INTERRUPTED
     except BrokenPipeError:

@@ -100,6 +100,33 @@ A spot that has a new file in it is left alone and the find waits for the next
 .BR undo ;
 a find that is no longer where it was put (the trash was emptied) cannot come
 back and is forgotten.
+.SH RULES
+.I ~/.config/download\-archaeologist/rules
+says where a name goes, before its kind does.
+One rule per line, the first that matches wins;
+.B #
+starts a comment:
+.PP
+.nf
+.RS
+*fatura* \-> ~/Documents/invoices
+*.ino    \-> ~/Arduino
+*.iso    \-> stay
+.RE
+.fi
+.PP
+The left side is a shell pattern
+.RB ( * ,
+.BR ? ,
+.BR [abc] )
+for the whole file name, in any case.
+The right side is a folder, starting with
+.B ~/
+or
+.BR / ,
+or
+.BR stay .
+A line that is neither stops the program before anything moves.
 .SH COMMON OPTIONS
 .TP
 .BR \-\-lang " {" en | tr }
@@ -115,7 +142,7 @@ fine,
 .B 1
 a move or an undo failed,
 .B 2
-usage error.
+usage error, or a rule that makes no sense.
 .SH ENVIRONMENT
 .TP
 .B DA_LANG
@@ -134,6 +161,9 @@ Turns colors off.
 .TP
 .I ~/.config/user\-dirs.dirs
 Where the downloads, documents, pictures, music and videos folders are.
+.TP
+.I ~/.config/download\-archaeologist/rules
+Your own rules, if you wrote any.
 .TP
 .I ~/.local/state/download\-archaeologist/journal.jsonl
 The field journal: one line per move, written as it happens, so a run that was
