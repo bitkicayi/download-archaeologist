@@ -73,7 +73,9 @@ def turn_off(home: str) -> bool:
 
 
 def _remove(home: str):
-    for unit in _units(home):
+    service, timer = _units(home)
+    enabled = os.path.join(os.path.dirname(timer), "timers.target.wants", os.path.basename(timer))
+    for unit in (service, timer, enabled):              # the link too, in case systemctl couldn't
         try:
             os.unlink(unit)
         except FileNotFoundError:

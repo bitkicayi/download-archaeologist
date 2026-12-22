@@ -10,6 +10,7 @@ the field journal. dates are approximate, like everything in archaeology.
 - more last words: an epub's title and author, who sings an mp3, a jpg's size and when it was taken, the package, version and purpose of a `.deb`.
 - a `.deb` in the interview says whether its package is already installed, and whether that one is newer or older.
 - `remind` counts the old finds in one line. `--weekly` sets a systemd user timer that does it every monday as a notification, `--stop` removes it. it never moves anything.
+- tab completion for zsh and fish, and `make deb` for a package apt can install.
 - fixed: looking into a zip or an office file counted as opening it, so a single `dig` made every old zip look brand new and `interview` never got to it. they're read without a trace now, like everything else.
 - fixed: the field journal is written move by move, not at the end, so a `sort` or `interview` cut short by ctrl+c or a closed terminal can still be undone. if the journal can't be written, nothing moves.
 - fixed: one unreadable line in the journal no longer hides every dig before it.

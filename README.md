@@ -16,9 +16,18 @@ cd download-archaeologist
 make install
 ```
 
-`make install` puts it in `~/.local/bin` with a man page (`man download-archaeologist`) and tab completion. `archaeologist` works too, because nobody types the long one twice. open a new terminal for the tab to wake up.
+`make install` puts it in `~/.local/bin` with a man page (`man download-archaeologist`) and tab completion for bash, fish and zsh. `archaeologist` works too, because nobody types the long one twice. open a new terminal for the tab to wake up.
 if your terminal still forgets the command, add `$HOME/.local/bin` to its `PATH`.
 `make uninstall` sends it back to the university (`remind --stop` first, if you had it visit weekly). or skip installation and run `python3 -m download_archaeologist` from the clone.
+
+zsh only looks where it's told: put `fpath=(~/.local/share/zsh/site-functions $fpath)` above `compinit` in your `~/.zshrc`.
+
+for every user of the machine, or if you'd rather have apt keep track of it:
+
+```bash
+make deb
+sudo apt install ./dist/download-archaeologist_*_all.deb
+```
 
 it's python 3.10 and the standard library. no pip, no virtualenv, no root.
 
@@ -136,6 +145,7 @@ hiçbir şeyi sormadan taşımaz, hiçbir dosyanın üzerine yazmaz, her taşım
 
 ```bash
 make test     # unittest, no dependencies, works on a fake home in /tmp
-make lint     # pyflakes, bash -n, man --warnings
+make lint     # pyflakes, bash -n (zsh and fish too, if you have them), man --warnings
+make deb      # dist/download-archaeologist_VERSION_all.deb
 make demo     # re-records docs/demo.gif with vhs, from --demo
 ```

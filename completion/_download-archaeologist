@@ -1,0 +1,47 @@
+#compdef download-archaeologist archaeologist
+# zsh completion for download-archaeologist (and its nickname, archaeologist)
+
+_download_archaeologist() {
+    local curcontext="$curcontext" state line
+    local -a common commands
+    common=(
+        '--lang[interface language]:language:(en tr)'
+        '--demo[dig through a made-up downloads folder instead]'
+        '(-h --help)'{-h,--help}'[show help]'
+    )
+    commands=(
+        'dig:the excavation report (the default)'
+        'sort:send finds to their folders'
+        'interview:one find at a time, last words first'
+        'undo:put the last sort or interview back'
+        'remind:count the old finds in one line'
+    )
+
+    _arguments -C $common '--version[show version]' '1:command:->command' '*::argument:->argument' && return
+
+    case $state in
+        command) _describe command commands ;;
+        argument)
+            case $words[1] in
+                dig) _arguments $common '--json[every find as json]' ;;
+                sort) _arguments $common \
+                    '--apply[actually move them (asks first)]' \
+                    '(-y --yes)'{-y,--yes}"[don't ask]" \
+                    '--settle[leave anything touched in the last days]:days:(1 3 7)' \
+                    '--all[list every file]' ;;
+                interview) _arguments $common \
+                    '--older-than[untouched for at least this long]:days:(30 60 90 180 365)' \
+                    '--copies[only files that repeat another one]' \
+                    '*--kind[only this kind]:kind:(document image audio video cad code archive installer other)' \
+                    '--larger-than[only files at least this big, biggest first]:size:(10mb 100mb 500mb 1gb)' ;;
+                undo) _arguments $common '(-y --yes)'{-y,--yes}"[don't ask]" ;;
+                remind) _arguments $common \
+                    '--older-than[untouched for at least this long]:days:(30 60 90 180 365)' \
+                    '--notify[as a desktop notification]' \
+                    '(--stop)--weekly[do that every monday]' \
+                    '(--weekly)--stop[remove the timer]' ;;
+            esac ;;
+    esac
+}
+
+_download_archaeologist "$@"
