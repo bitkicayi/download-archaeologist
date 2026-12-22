@@ -107,6 +107,10 @@ before each verdict, the find speaks:
 | text, markdown, code | the first line that isn't a shebang or an import |
 | a zip | how many files, how many photos, and the first few names |
 | png | its size, which is usually enough to recognize a screenshot |
+| jpg | its size, and when the camera says it was taken |
+| epub | the title and the author |
+| mp3 | who sings what |
+| deb | the package, its version, and what it says it's for |
 
 if an identical twin is still around, it says that too, and where.
 

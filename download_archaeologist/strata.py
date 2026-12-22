@@ -58,7 +58,7 @@ def zip_photos(path: str) -> int:
         with open_quietly(path) as f, zipfile.ZipFile(f) as z:
             names = [n for n in z.namelist() if not n.endswith("/") and "__MACOSX" not in n
                      and not os.path.basename(n).startswith(".")]
-    except (OSError, zipfile.BadZipFile, ValueError):
+    except Exception:            # a damaged zip can raise nearly anything, and one must not stop the dig
         return 0
     photos = [n for n in names if ext_of(n) in PHOTO_EXT]
     return len(photos) if photos and len(photos) >= 0.8 * len(names) else 0
