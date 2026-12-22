@@ -7,6 +7,8 @@ import time
 import zipfile
 from dataclasses import asdict, dataclass
 
+from .quiet import open_quietly
+
 KINDS: dict[str, set[str]] = {
     "document": {"pdf", "doc", "docx", "odt", "rtf", "txt", "md", "xls", "xlsx", "ods", "csv", "ppt", "pptx",
                  "odp", "epub", "tex", "djvu"},
@@ -53,7 +55,7 @@ def layer_of(days: int) -> str:
 def zip_photos(path: str) -> int:
     """How many photos a zip holds, if it is mostly photos (paper-exorcist food). 0 otherwise."""
     try:
-        with zipfile.ZipFile(path) as z:
+        with open_quietly(path) as f, zipfile.ZipFile(f) as z:
             names = [n for n in z.namelist() if not n.endswith("/") and "__MACOSX" not in n
                      and not os.path.basename(n).startswith(".")]
     except (OSError, zipfile.BadZipFile, ValueError):

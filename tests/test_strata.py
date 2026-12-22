@@ -62,6 +62,11 @@ class Dig(unittest.TestCase):
             os.utime(p, (time.time() - 3 * 86400, os.stat(p).st_mtime))   # opened three days ago
             self.assertEqual(strata.dig(t)[0][0].days, 3)
 
+    def test_digging_twice_finds_the_same_ages(self):
+        with tempfile.TemporaryDirectory() as t:
+            put(f"{t}/album.zip", photo_zip(5), age=500)
+            self.assertEqual([strata.dig(t)[0][0].days for _ in range(2)], [500, 500])
+
     def test_missing_folder(self):
         self.assertEqual(strata.dig("/nonexistent"), ([], 0, 0))
 

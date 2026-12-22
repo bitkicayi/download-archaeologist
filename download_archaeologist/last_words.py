@@ -7,6 +7,7 @@ import os
 import re
 import zipfile
 
+from .quiet import open_quietly
 from .strata import PHOTO_EXT, ext_of
 
 _MAX = 256 * 1024
@@ -19,12 +20,7 @@ def _clip(s: str, n: int = 90) -> str:
 
 
 def _read(path: str, n: int = _MAX, tail: bool = False) -> bytes:
-    try:
-        # O_NOATIME: reading its last words must not count as you opening it
-        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOATIME", 0))
-    except PermissionError:
-        fd = os.open(path, os.O_RDONLY)
-    with os.fdopen(fd, "rb") as f:
+    with open_quietly(path) as f:
         if tail:
             size = os.fstat(f.fileno()).st_size
             f.seek(max(0, size - n))
@@ -128,7 +124,7 @@ def _pdf(path: str) -> str | None:
 
 def _office(path: str) -> str | None:
     try:
-        with zipfile.ZipFile(path) as z:
+        with open_quietly(path) as raw, zipfile.ZipFile(raw) as z:
             names = set(z.namelist())
             if "docProps/core.xml" in names:
                 core = z.read("docProps/core.xml")[:_MAX].decode("utf-8", errors="replace")
@@ -154,7 +150,7 @@ def _office(path: str) -> str | None:
 
 def _zip(path: str) -> str | None:
     try:
-        with zipfile.ZipFile(path) as z:
+        with open_quietly(path) as raw, zipfile.ZipFile(raw) as z:
             names = [n for n in z.namelist() if not n.endswith("/") and "__MACOSX" not in n]
     except (OSError, zipfile.BadZipFile, ValueError):
         return None

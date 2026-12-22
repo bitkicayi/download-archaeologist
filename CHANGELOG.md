@@ -2,6 +2,10 @@
 
 the field journal. dates are approximate, like everything in archaeology.
 
+## unreleased
+
+- fixed: looking into a zip or an office file counted as opening it, so a single `dig` made every old zip look brand new and `interview` never got to it. they're read without a trace now, like everything else.
+
 ## 0.1.0
 
 - first dig.

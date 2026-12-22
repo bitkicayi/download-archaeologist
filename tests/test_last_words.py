@@ -71,8 +71,14 @@ class Words(unittest.TestCase):
         self.assertTrue(self.of("a.txt", b"word " * 100).endswith("…"))
 
     def test_listening_does_not_count_as_opening(self):
-        p = put(os.path.join(self.d, "old.pdf"), b"<< /Title (Old Syllabus) >>", age=400)
-        before = os.stat(p).st_atime
-        last_words.of(p)
-        self.assertEqual(os.stat(p).st_atime, before)
-        self.assertLess(before, time.time() - 300 * 86400)
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("IMG_1.jpg", b"x")
+        for name, data in (("old.pdf", b"<< /Title (Old Syllabus) >>"), ("old.docx", office(first="Dear committee,")),
+                           ("old.zip", buf.getvalue())):
+            with self.subTest(name):
+                p = put(os.path.join(self.d, name), data, age=400)
+                before = os.stat(p).st_atime
+                self.assertIsNotNone(last_words.of(p))
+                self.assertEqual(os.stat(p).st_atime, before)
+                self.assertLess(before, time.time() - 300 * 86400)
