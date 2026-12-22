@@ -66,3 +66,33 @@ def read(path: str) -> Package | None:
     except Exception:            # a damaged archive can make tarfile raise nearly anything
         return None
     return None
+
+
+def installed_version(name: str) -> str | None:
+    """The version of the package this machine has, or None: not installed, or not a dpkg machine."""
+    try:
+        r = subprocess.run(["dpkg-query", "-W", "-f", "${db:Status-Status} ${Version}\n", name],
+                           capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    for line in r.stdout.splitlines():          # one line per architecture
+        status, _space, version = line.partition(" ")
+        if status == "installed":
+            return version
+    return None
+
+
+def is_older(a: str, b: str) -> bool:
+    """Whether version a comes before b, the way dpkg counts (1.9 before 1.10, 2.0~rc1 before 2.0)."""
+    return subprocess.run(["dpkg", "--compare-versions", a, "lt", b], capture_output=True, timeout=10).returncode == 0
+
+
+def verdict(path: str) -> tuple[str, str] | None:
+    """("same" | "newer" | "older", installed version): what this machine has, next to what the .deb brings."""
+    p = read(path)
+    have = installed_version(p.name) if p else None
+    if not have:
+        return None
+    if have == p.version:
+        return "same", have
+    return ("older" if is_older(have, p.version) else "newer"), have

@@ -10,7 +10,8 @@ import subprocess
 import sys
 from collections import defaultdict
 
-from . import __version__, i18n, last_words, moves, plan as planmod, rules as rulesmod, strata, twins, xdg
+from . import (__version__, i18n, last_words, moves, packages, plan as planmod, rules as rulesmod, strata, twins,
+               xdg)
 from .i18n import _
 
 PROG = "download-archaeologist"
@@ -314,6 +315,10 @@ def cmd_interview(a, site):
             say("       " + dim(_("one_" + f.kind) + " · " + human(f.size) + " · " + _("untouched", d=f.days)))
             words = last_words.of(f.path)
             say("       " + (_("last_words", w=words) if words else dim(_("no_last_words"))))
+            if strata.ext_of(f.name) == "deb" and not site.demo:
+                have = packages.verdict(f.path)
+                if have:
+                    say("       " + _("installed_" + have[0], v=have[1]))
             twin = _twin_still_here(f, finds, where)
             if twin:
                 say("       " + _("has_twin", where=site.t(twin)))

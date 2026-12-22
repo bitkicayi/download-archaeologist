@@ -112,7 +112,7 @@ before each verdict, the find speaks:
 | mp3 | who sings what |
 | deb | the package, its version, and what it says it's for |
 
-if an identical twin is still around, it says that too, and where.
+a `.deb` also admits it when its package is already installed, in this version or a newer one. if an identical twin is still around, any find says so, and where.
 
 files that say nothing are allowed to. some are like that.
 
