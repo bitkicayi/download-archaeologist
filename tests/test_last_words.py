@@ -20,6 +20,15 @@ def office(core_title=None, first=None):
     return buf.getvalue()
 
 
+def zipped(**members):
+    """zipped(content_xml="…"): a zip with content.xml in it. __ is a slash."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, text in members.items():
+            z.writestr(name.replace("__", "/").replace("_xml", ".xml"), text)
+    return buf.getvalue()
+
+
 class Words(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -49,6 +58,24 @@ class Words(unittest.TestCase):
         self.assertEqual(self.of("b.docx", office(first="Dear committee,")), "Dear committee,")
         self.assertEqual(self.of("c.docx", office("c", first="the real words")), "the real words")
 
+    def test_word_paragraphs_with_attributes_and_field_codes(self):
+        doc = ('<w:p w:rsidR="00A1"/><w:p w:rsidR="00A2"><w:instrText xml:space="preserve"> TOC \\o </w:instrText></w:p>'
+               '<w:p w:rsidR="00A3"><w:t>Q&amp;A</w:t></w:p>')
+        self.assertEqual(self.of("a.docx", zipped(word__document_xml=doc)), "Q&A")
+
+    def test_opendocument(self):
+        body = '<text:p text:style-name="P1"/><text:h>Methods <text:span>&amp; tools</text:span></text:h><text:p>x</text:p>'
+        meta = "<office:meta><dc:title>Thesis draft</dc:title></office:meta>"
+        self.assertEqual(self.of("a.odt", zipped(meta_xml=meta, content_xml=body)), "Thesis draft")
+        self.assertEqual(self.of("b.odt", zipped(meta_xml="<office:meta/>", content_xml=body)), "Methods & tools")
+        table = ('<office:spreadsheet><table:table table:name="Budget"><text:p>42</text:p></table:table>'
+                 '<table:table table:name="2026"/></office:spreadsheet>')
+        self.assertEqual(self.of("c.ods", zipped(content_xml=table)), "sheets: Budget, 2026")
+
+    def test_slides(self):
+        slide = "<a:p><a:endParaRPr/></a:p><a:p><a:r><a:t>Ball </a:t></a:r><a:r><a:t>Balancer</a:t></a:r></a:p>"
+        self.assertEqual(self.of("a.pptx", zipped(ppt__slides__slide1_xml=slide)), "Ball Balancer")
+
     def test_text_skips_noise(self):
         self.assertEqual(self.of("a.md", b"\n# Weekly report\nmore"), "Weekly report")
         self.assertEqual(self.of("b.py", b'#!/usr/bin/env python3\nimport os\n"""a tiny sim"""\n'), '"""a tiny sim"""')
@@ -63,7 +90,7 @@ class Words(unittest.TestCase):
         self.assertEqual(self.of("s.png", png), "1920×1080")
 
     def test_broken_files_say_nothing_and_never_raise(self):
-        for name in ("a.pdf", "b.docx", "c.zip", "d.png", "e.txt", "f.bin"):
+        for name in ("a.pdf", "b.docx", "c.zip", "d.png", "e.txt", "f.bin", "g.odt"):
             self.assertIsNone(self.of(name, b"\x00\xff" * 3))
         self.assertIsNone(last_words.of(os.path.join(self.d, "missing.pdf")))
 

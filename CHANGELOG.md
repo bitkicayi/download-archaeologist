@@ -8,6 +8,7 @@ the field journal. dates are approximate, like everything in archaeology.
 - fixed: the field journal is written move by move, not at the end, so a `sort` or `interview` cut short by ctrl+c or a closed terminal can still be undone. if the journal can't be written, nothing moves.
 - fixed: one unreadable line in the journal no longer hides every dig before it.
 - fixed: a copy to another disk that's interrupted doesn't leave half a file at the destination.
+- fixed: odt files were promised last words and never got any. they speak now, and so do ods and odp, and slides without a title say their first line.
 
 ## 0.1.0
 

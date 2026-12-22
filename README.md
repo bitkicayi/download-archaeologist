@@ -84,7 +84,7 @@ before each verdict, the find speaks:
 | find | its last words |
 | --- | --- |
 | a pdf | its title, if it has one that isn't just its file name or "Microsoft Word - …" |
-| docx, xlsx, pptx, odt | the title in its properties, else the first paragraph, else the sheet names |
+| docx, xlsx, pptx, odt, ods, odp | the title in its properties, else the first paragraph, else the sheet names |
 | text, markdown, code | the first line that isn't a shebang or an import |
 | a zip | how many files, how many photos, and the first few names |
 | png | its size, which is usually enough to recognize a screenshot |

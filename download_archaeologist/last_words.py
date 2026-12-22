@@ -3,9 +3,11 @@ Title or first line of text, a pdf's /Title, an office file's title or first par
 Every reader is bounded (a few hundred kb at most) and never raises."""
 from __future__ import annotations
 
+import html
 import os
 import re
 import zipfile
+import zlib
 
 from .quiet import open_quietly
 from .strata import PHOTO_EXT, ext_of
@@ -122,30 +124,53 @@ def _pdf(path: str) -> str | None:
     return None
 
 
+def _member(z: zipfile.ZipFile, name: str) -> str:
+    """The start of a file in a zip, as text. "" if it isn't there. Never unpacks more than _MAX."""
+    try:
+        with z.open(name) as f:
+            return f.read(_MAX).decode("utf-8", errors="replace")
+    except KeyError:
+        return ""
+
+
+def _plain(xml: str) -> str:
+    """The words between the tags."""
+    return _SPACE.sub(" ", html.unescape(re.sub(r"<[^>]*>", "", xml))).strip()
+
+
+def _first(pattern: str, xml: str) -> str | None:
+    """The first match that has any words in it. The pattern's last group is the xml around them."""
+    for m in re.finditer(pattern, xml, re.S):
+        words = _plain(m[m.re.groups])
+        if words:
+            return _clip(words)
+    return None
+
+
+def _sheets(names: list[str]) -> str | None:
+    if not names:
+        return None
+    return _clip("sheets: " + ", ".join(html.unescape(n) for n in names[:4]) + (" …" if len(names) > 4 else ""))
+
+
 def _office(path: str) -> str | None:
+    """docx, xlsx, pptx and their opendocument cousins: the title, else the first words, else the sheets."""
     try:
         with open_quietly(path) as raw, zipfile.ZipFile(raw) as z:
-            names = set(z.namelist())
-            if "docProps/core.xml" in names:
-                core = z.read("docProps/core.xml")[:_MAX].decode("utf-8", errors="replace")
-                m = re.search(r"<dc:title>([^<]+)</dc:title>", core)
-                if m and _says_more_than(m.group(1), path):
-                    return _clip(m.group(1))
-            if "word/document.xml" in names:
-                with z.open("word/document.xml") as f:
-                    doc = f.read(_MAX).decode("utf-8", errors="replace")
-                for para in re.findall(r"<w:p[ >].*?</w:p>", doc, re.S):
-                    words = "".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", para)).strip()
-                    if words:
-                        return _clip(words)
-            if "xl/workbook.xml" in names:
-                wb = z.read("xl/workbook.xml")[:_MAX].decode("utf-8", errors="replace")
-                sheets = re.findall(r'<sheet [^>]*name="([^"]+)"', wb)
-                if sheets:
-                    return _clip("sheets: " + ", ".join(sheets[:4]) + (" …" if len(sheets) > 4 else ""))
-    except (OSError, zipfile.BadZipFile, KeyError, ValueError):
+            title = _first(r"<dc:title>([^<]+)</dc:title>", _member(z, "docProps/core.xml") or _member(z, "meta.xml"))
+            if title and _says_more_than(title, path):
+                return title
+            content = _member(z, "content.xml")
+            if "<office:spreadsheet" in content:
+                return _sheets(re.findall(r'<table:table [^>]*table:name="([^"]+)"', content))
+            # empty paragraphs and field codes (a table of contents, a page number) aren't words
+            doc = re.sub(r"<w:p(?: [^>]*)?/>|<w:instrText.*?</w:instrText>", "", _member(z, "word/document.xml"), flags=re.S)
+            return (_first(r"<w:p(?: [^>]*)?>(.*?)</w:p>", doc)
+                    or _first(r"<a:p>(.*?)</a:p>", _member(z, "ppt/slides/slide1.xml"))
+                    or _first(r"<text:(p|h)(?: [^>]*)?(?<!/)>(.*?)</text:\1>", content)
+                    or _sheets(re.findall(r'<sheet [^>]*name="([^"]+)"', _member(z, "xl/workbook.xml"))))
+    except (OSError, zipfile.BadZipFile, ValueError, NotImplementedError, RuntimeError, zlib.error, EOFError):
         return None
-    return None
 
 
 def _zip(path: str) -> str | None:
@@ -175,7 +200,7 @@ def of(path: str) -> str | None:
             return _text(path)
         if e == "pdf":
             return _pdf(path)
-        if e in ("docx", "xlsx", "pptx"):
+        if e in ("docx", "xlsx", "pptx", "odt", "ods", "odp"):
             return _office(path)
         if e == "zip":
             return _zip(path)
