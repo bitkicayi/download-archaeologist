@@ -40,6 +40,9 @@ download-archaeologist interview
 # a shallower dig
 download-archaeologist interview --older-than 60
 
+# the ones you downloaded twice, however fresh. compared byte for byte, not by name
+download-archaeologist interview --copies
+
 # changed your mind. the last sort or interview, put back exactly where it was found
 download-archaeologist undo
 
@@ -88,6 +91,8 @@ before each verdict, the find speaks:
 | text, markdown, code | the first line that isn't a shebang or an import |
 | a zip | how many files, how many photos, and the first few names |
 | png | its size, which is usually enough to recognize a screenshot |
+
+if an identical twin is still around, it says that too, and where.
 
 files that say nothing are allowed to. some are like that.
 

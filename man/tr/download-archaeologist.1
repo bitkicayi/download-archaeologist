@@ -41,8 +41,8 @@ aynı programın kısa adıdır.
 .B dig
 Varsayılan.
 Kazı raporu: her katmanda (bu hafta, bu ay, bu yıl, daha eski) kaç buluntu
-olduğu, her türün boyutu ve nereye gideceği, en eski buluntu ve çoğu fotoğraf
-olan zip dosyaları.
+olduğu, her türün boyutu ve nereye gideceği, en eski buluntu, çoğu fotoğraf
+olan zip dosyaları ve bir başkasının birebir aynısı olan dosyalar.
 .B \-\-json
 onun yerine her buluntuyu yazar.
 .TP
@@ -71,6 +71,10 @@ gündür (varsayılan 365) dokunulmamış dosyalar, tek tek.
 Her biri önce son sözlerini söyler: bir pdf'in başlığı, bir belgenin başlığı ya
 da ilk paragrafı, bir tablonun sayfa adları, bir metin dosyasının ilk satırı, bir
 zip'in içindekiler, bir resmin boyutları.
+Birebir aynı bir dosya hâlâ duruyorsa yerini de söyler.
+.B \-\-copies
+adına ve yaşına bakmadan sadece bir başkasının birebir aynısı olan dosyaları
+sorgular.
 Sonra:
 .B k
 saklar (klasörüne gönderir, klasörü yoksa yerinde bırakır),

@@ -4,6 +4,7 @@ the field journal. dates are approximate, like everything in archaeology.
 
 ## unreleased
 
+- copies: `dig` notices files that repeat another one byte for byte, whatever they're called, and `interview --copies` asks about just those. any find with an identical twin says where the twin is. `dig --json` has `copy_of`.
 - fixed: looking into a zip or an office file counted as opening it, so a single `dig` made every old zip look brand new and `interview` never got to it. they're read without a trace now, like everything else.
 - fixed: the field journal is written move by move, not at the end, so a `sort` or `interview` cut short by ctrl+c or a closed terminal can still be undone. if the journal can't be written, nothing moves.
 - fixed: one unreadable line in the journal no longer hides every dig before it.

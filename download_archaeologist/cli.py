@@ -9,7 +9,7 @@ import subprocess
 import sys
 from collections import defaultdict
 
-from . import __version__, i18n, last_words, moves, plan as planmod, strata, xdg
+from . import __version__, i18n, last_words, moves, plan as planmod, strata, twins, xdg
 from .i18n import _
 
 PROG = "download-archaeologist"
@@ -73,6 +73,7 @@ class Site:
 
 def cmd_dig(a, site):
     finds, folders, partial = strata.dig(site.downloads)
+    copies = twins.mark(finds)
     if a.json:
         say(json.dumps({"downloads": site.downloads, "folders": folders, "in_progress": partial,
                         "finds": [f.as_json() for f in finds]}, indent=2, ensure_ascii=False))
@@ -112,12 +113,17 @@ def cmd_dig(a, site):
     albums = [f for f in finds if f.photos]
     if albums:
         say(_("albums", n=len(albums), names=", ".join(f.name for f in albums[:3])))
+    if copies:
+        say(_("copies", n=len(copies), size=human(sum(f.size for f in copies)),
+              names=", ".join(f.name for f in copies[:3]) + (" …" if len(copies) > 3 else "")))
     steps, _stay = planmod.make(finds, site.dirs)
     old = sum(1 for f in finds if f.days >= 365)
     say()
     if steps:
         say(dim(_("next_sort", n=len(steps))))
     say(dim(_("next_interview", n=old) if old else _("next_interview_none")))
+    if copies:
+        say(dim(_("next_copies", n=len(copies))))
     return EXIT_OK
 
 
@@ -228,15 +234,32 @@ def _ask(prompt, keys):
         say(dim(_("which_key", keys="/".join(keys))))
 
 
+def _twin_still_here(f, finds, where):
+    """Where an identical file still is, if there is one: burying this find would lose nothing."""
+    family = f.copy_of or f.name
+    for g in finds:
+        if g is not f and family in (g.name, g.copy_of) and os.path.exists(where.get(g.name, "")):
+            return where[g.name]
+    return None
+
+
 def cmd_interview(a, site):
     finds, _folders, _partial = strata.dig(site.downloads)
-    cands = [f for f in finds if f.days >= a.older_than]
+    twins.mark(finds)
+    where = {f.name: f.path for f in finds}         # where each find is now; the trashed ones drop out
+    if a.copies:
+        cands = [f for f in finds if f.copy_of]
+        if not cands:
+            say(_("no_copies"))
+            return EXIT_OK
+    else:
+        cands = [f for f in finds if f.days >= a.older_than]
     if not cands:
         say(_("nobody_old", d=a.older_than))
         if a.older_than > 30 and finds:
             say(dim(_("nobody_old_hint", d=finds[0].days)))
         return EXIT_OK
-    say(bold(_("interview_title", n=len(cands), d=a.older_than)))
+    say(bold(_("copies_title", n=len(cands)) if a.copies else _("interview_title", n=len(cands), d=a.older_than)))
     say(dim(_("interview_keys")))
     kept, trashed, skipped = 0, 0, 0
     journal = _open_journal(site, "interview")
@@ -252,6 +275,9 @@ def cmd_interview(a, site):
             say("       " + dim(_("one_" + f.kind) + " · " + human(f.size) + " · " + _("untouched", d=f.days)))
             words = last_words.of(f.path)
             say("       " + (_("last_words", w=words) if words else dim(_("no_last_words"))))
+            twin = _twin_still_here(f, finds, where)
+            if twin:
+                say("       " + _("has_twin", where=site.t(twin)))
             options = [("k", _("opt_keep_to", dir=site.t(to)) if to else _("opt_keep_here")),
                        ("t", _("opt_trash")), ("s", _("opt_skip")), ("o", _("opt_open"))]
             if f.photos and (_paper_exorcist() or site.demo):
@@ -278,11 +304,12 @@ def cmd_interview(a, site):
                 continue
             try:
                 if choice == "k":
-                    journal.move(f.path, to)
+                    where[f.name] = journal.move(f.path, to)
                     kept += 1
                     say("       " + paint(_("sent_home", dir=site.t(to)), "32"))
                 else:
                     journal.trash(f.path)
+                    del where[f.name]
                     trashed += 1
                     say("       " + paint(_("buried"), "33"))
             except (OSError, moves.Refused) as e:
@@ -346,6 +373,7 @@ def build_parser():
     s.add_argument("--all", action="store_true", help=_("h_all"))
     s = cmd("interview", "c_interview")
     s.add_argument("--older-than", type=int, default=365, metavar="DAYS", help=_("h_older"))
+    s.add_argument("--copies", action="store_true", help=_("h_copies"))
     s = cmd("undo", "c_undo")
     s.add_argument("-y", "--yes", action="store_true", help=_("h_yes"))
     return ap

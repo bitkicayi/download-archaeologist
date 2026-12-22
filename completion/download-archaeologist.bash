@@ -28,7 +28,7 @@ _download_archaeologist() {
     case $cmd in
         dig) opts="--json" ;;
         sort) opts="--apply -y --yes --settle --all" ;;
-        interview) opts="--older-than" ;;
+        interview) opts="--older-than --copies" ;;
         undo) opts="-y --yes" ;;
     esac
     COMPREPLY=($(compgen -W "$opts $common" -- "$cur"))

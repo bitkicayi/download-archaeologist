@@ -73,6 +73,7 @@ class Find:
     days: int            # since anyone opened or changed it
     layer: str
     photos: int = 0      # zips only: photos inside, when it's mostly photos
+    copy_of: str = ""    # the name of the find this one repeats, byte for byte (twins.mark)
 
     def as_json(self):
         return asdict(self)

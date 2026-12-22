@@ -38,7 +38,8 @@ is a shorter name for the same program.
 The default.
 The excavation report: how many finds lie in each layer (this week, this
 month, this year, older), each kind with its size and where it would go, the
-oldest find, and zip files that are mostly photos.
+oldest find, zip files that are mostly photos, and files that repeat another
+one byte for byte.
 .B \-\-json
 prints every find instead.
 .TP
@@ -68,6 +69,10 @@ days (default 365).
 Each says its last words first: a pdf's title, a document's title or first
 paragraph, a spreadsheet's sheet names, the first line of a text file, what a
 zip holds, an image's size.
+If an identical file is still around, it says where.
+.B \-\-copies
+interviews only the files that repeat another one byte for byte, whatever their
+name or age.
 Then:
 .B k
 keeps it (sends it to its folder, or leaves it where it is if it has none),
