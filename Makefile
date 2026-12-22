@@ -8,12 +8,10 @@ MODULES := $(notdir $(wildcard download_archaeologist/*.py))
 .PHONY: install uninstall test lint demo
 
 # your own ~/.local: the archaeologist only ever digs in your own home, and never needs root.
-# -B: python leaves no __pycache__ behind in the install dir, so uninstall has nothing unexpected to find.
 install:
 	install -d $(LIB)/download_archaeologist $(BIN) $(MAN)/man1 $(MAN)/tr/man1 $(COMP)
 	install -m644 download_archaeologist/*.py $(LIB)/download_archaeologist/
-	printf '#!/bin/sh\nPYTHONPATH="%s$${PYTHONPATH:+:$$PYTHONPATH}" exec python3 -B -m download_archaeologist "$$@"\n' \
-		"$(PREFIX)/lib/download-archaeologist" > $(BIN)/download-archaeologist
+	sed 's|@LIB@|$(PREFIX)/lib/download-archaeologist|' packaging/launcher.sh > $(BIN)/download-archaeologist
 	chmod 755 $(BIN)/download-archaeologist
 	ln -sf download-archaeologist $(BIN)/archaeologist
 	gzip -9nc man/download-archaeologist.1 > $(MAN)/man1/download-archaeologist.1.gz

@@ -15,6 +15,7 @@ the field journal. dates are approximate, like everything in archaeology.
 - fixed: one unreadable line in the journal no longer hides every dig before it.
 - fixed: a copy to another disk that's interrupted doesn't leave half a file at the destination.
 - fixed: odt files were promised last words and never got any. they speak now, and so do ods and odp, and slides without a title say their first line.
+- fixed (security): run from inside the downloads folder, the installed command would import a downloaded `json.py` as if it were python's own. it no longer looks there.
 - fixed: one damaged zip could end the whole dig. now it just says nothing.
 
 ## 0.1.0
