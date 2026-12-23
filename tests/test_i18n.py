@@ -15,9 +15,10 @@ class Catalog(unittest.TestCase):
             src = open(f).read()
             used |= set(re.findall(r'\b_\("([a-z_0-9]+)"', src))
             used |= set(re.findall(r'"((?:kind|layer|one|undo)_[a-z_]+)"', src))
-        used |= {"c_dig", "c_sort", "c_interview", "c_undo", "undo_gone", "undo_taken"}
+        used |= {"c_dig", "c_sort", "c_interview", "c_undo", "c_remind", "remind_not_installed", "no_systemd", "undo_gone", "undo_taken", "undo_failed"}
         used |= {f"{p}_{k}" for p in ("kind", "one") for k in ("document", "image", "audio", "video", "cad", "code", "archive", "installer", "other")}
         used |= {f"layer_{k}" for k in ("week", "month", "year", "older")}
+        used |= {f"installed_{k}" for k in ("same", "newer", "older")}
         used = {k for k in used if not k.endswith("_")}       # prefixes like "alias_" + reason
         self.assertEqual(sorted(used - set(i18n.MSG)), [])
 

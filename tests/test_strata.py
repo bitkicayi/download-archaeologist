@@ -37,6 +37,8 @@ class Kinds(unittest.TestCase):
             self.assertEqual(strata.zip_photos(put(f"{t}/a.zip", photo_zip(9, 1))), 9)
             self.assertEqual(strata.zip_photos(put(f"{t}/b.zip", photo_zip(2, 5))), 0)   # mostly not photos
             self.assertEqual(strata.zip_photos(put(f"{t}/c.zip", b"not a zip")), 0)
+            damaged = photo_zip(1).replace(b"PK\x01\x02\x14\x03\x14", b"PK\x01\x02\x14\x03\xf9")     # "version 24.9"
+            self.assertEqual(strata.zip_photos(put(f"{t}/d.zip", damaged)), 0)
 
 
 class Dig(unittest.TestCase):
@@ -61,6 +63,11 @@ class Dig(unittest.TestCase):
             p = put(f"{t}/x.pdf", age=400)
             os.utime(p, (time.time() - 3 * 86400, os.stat(p).st_mtime))   # opened three days ago
             self.assertEqual(strata.dig(t)[0][0].days, 3)
+
+    def test_digging_twice_finds_the_same_ages(self):
+        with tempfile.TemporaryDirectory() as t:
+            put(f"{t}/album.zip", photo_zip(5), age=500)
+            self.assertEqual([strata.dig(t)[0][0].days for _ in range(2)], [500, 500])
 
     def test_missing_folder(self):
         self.assertEqual(strata.dig("/nonexistent"), ([], 0, 0))

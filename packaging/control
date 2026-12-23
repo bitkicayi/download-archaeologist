@@ -1,0 +1,14 @@
+Package: download-archaeologist
+Version: @VERSION@
+Section: utils
+Priority: optional
+Architecture: all
+Depends: python3 (>= 3.10)
+Recommends: xdg-utils, libnotify-bin
+Maintainer: Ege <107811998+bitkicayi@users.noreply.github.com>
+Homepage: https://github.com/bitkicayi/download-archaeologist
+Description: digs through your downloads folder and sends the finds home
+ Dates every file in the downloads folder by how long nobody touched it, moves
+ documents, pictures, music, videos and cad files to the folders they belong in,
+ and interviews the rest one at a time before anything is kept or trashed.
+ Never overwrites, asks first, and can undo the last run.

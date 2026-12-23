@@ -16,9 +16,18 @@ cd download-archaeologist
 make install
 ```
 
-`make install` puts it in `~/.local/bin` with a man page (`man download-archaeologist`) and tab completion. `archaeologist` works too, because nobody types the long one twice. open a new terminal for the tab to wake up.
+`make install` puts it in `~/.local/bin` with a man page (`man download-archaeologist`) and tab completion for bash, fish and zsh. `archaeologist` works too, because nobody types the long one twice. open a new terminal for the tab to wake up.
 if your terminal still forgets the command, add `$HOME/.local/bin` to its `PATH`.
-`make uninstall` sends it back to the university. or skip installation and run `python3 -m download_archaeologist` from the clone.
+`make uninstall` sends it back to the university (`remind --stop` first, if you had it visit weekly). or skip installation and run `python3 -m download_archaeologist` from the clone.
+
+zsh only looks where it's told: put `fpath=(~/.local/share/zsh/site-functions $fpath)` above `compinit` in your `~/.zshrc`.
+
+for every user of the machine, or if you'd rather have apt keep track of it:
+
+```bash
+make deb
+sudo apt install ./dist/download-archaeologist_*_all.deb
+```
 
 it's python 3.10 and the standard library. no pip, no virtualenv, no root.
 
@@ -40,8 +49,18 @@ download-archaeologist interview
 # a shallower dig
 download-archaeologist interview --older-than 60
 
+# only the big installers, biggest first
+download-archaeologist interview --kind installer --larger-than 100mb
+
+# the ones you downloaded twice, however fresh. compared byte for byte, not by name
+download-archaeologist interview --copies
+
 # changed your mind. the last sort or interview, put back exactly where it was found
 download-archaeologist undo
+
+# how many old ones are down there, in one line. --weekly says it every monday, --stop ends that
+download-archaeologist remind
+download-archaeologist remind --weekly
 
 # every find as json, for when you'd rather dig yourself
 download-archaeologist dig --json
@@ -58,7 +77,7 @@ download-archaeologist --demo
 - **fresh finds stay.** anything touched in the last day is still in use, and `sort` leaves it (`--settle DAYS` to change that).
 - **nothing is ever overwritten.** a name that's taken at the destination becomes `name (2).ext`.
 - **the trash is the real trash.** `interview`'s trash is the freedesktop one, with a `.trashinfo` for each file, so nautilus can restore them too.
-- **everything is written down.** every move goes into a field journal (`~/.local/state/download-archaeologist/journal.jsonl`), and `undo` reads it backwards. if someone moved into a find's old spot in the meantime, that find waits instead of evicting them.
+- **everything is written down.** every move goes into a field journal the moment it happens (`~/.local/state/download-archaeologist/journal.jsonl`), and `undo` reads it backwards. if someone moved into a find's old spot in the meantime, that find waits instead of evicting them.
 
 ## where the finds go
 
@@ -77,6 +96,19 @@ the ones that stay are the ones a rule can't judge: an installer you'll need aga
 
 a zip that is mostly photos is noticed, and if [paper-exorcist](https://github.com/bitkicayi/paper-exorcist) is installed the interview offers to turn it into a pdf first (`p`), so the lecture survives even if the zip doesn't.
 
+## your own rules
+
+the table is what an archaeologist would guess. you know better: write it in `~/.config/download-archaeologist/rules`, one per line, and the first that matches wins over the table.
+
+```
+# a name on the left, a folder on the right. * is anything
+*fatura*  ->  ~/Belgeler/faturalar
+*.ino     ->  ~/Arduino
+*.iso     ->  stay
+```
+
+big and small letters don't matter, and neither does which i you used, so `*fatura*` finds `FATURASI.PDF` too. folders are made when something moves in. a line that makes no sense stops the dig before anything moves, instead of guessing.
+
 ## last words
 
 before each verdict, the find speaks:
@@ -84,10 +116,16 @@ before each verdict, the find speaks:
 | find | its last words |
 | --- | --- |
 | a pdf | its title, if it has one that isn't just its file name or "Microsoft Word - …" |
-| docx, xlsx, pptx, odt | the title in its properties, else the first paragraph, else the sheet names |
+| docx, xlsx, pptx, odt, ods, odp | the title in its properties, else the first paragraph, else the sheet names |
 | text, markdown, code | the first line that isn't a shebang or an import |
 | a zip | how many files, how many photos, and the first few names |
 | png | its size, which is usually enough to recognize a screenshot |
+| jpg | its size, and when the camera says it was taken |
+| epub | the title and the author |
+| mp3 | who sings what |
+| deb | the package, its version, and what it says it's for |
+
+a `.deb` also admits it when its package is already installed, in this version or a newer one. if an identical twin is still around, any find says so, and where.
 
 files that say nothing are allowed to. some are like that.
 
@@ -103,10 +141,13 @@ indirilenler klasörünü kazar, her dosyayı en son ne zaman açıldığına ya
 
 hiçbir şeyi sormadan taşımaz, hiçbir dosyanın üzerine yazmaz, her taşımayı saha günlüğüne yazar ve `undo` ile hepsini geri koyar. çöp, nautilus'un geri getirebildiği gerçek çöp kutusudur. arayüz sistem dili türkçeyse kendiliğinden türkçedir; `--lang tr` ya da `DA_LANG=tr` ile de seçilir. `man download-archaeologist` türkçe man sayfasını da bulur.
 
+iki kere indirdiklerini adına değil içine bakarak bulur (`interview --copies`), en büyüklerden başlatabilir (`--larger-than 100mb`), kurulu bir paketin `.deb`'ini tanır. nereye ne gideceğini `~/.config/download-archaeologist/rules` dosyasına kendin yazabilirsin (`*fatura* -> ~/Belgeler/faturalar`). `remind --weekly` de her pazartesi kaç eski buluntu kaldığını söyler, hiçbir şeyi taşımadan.
+
 ## for the next archaeologist
 
 ```bash
 make test     # unittest, no dependencies, works on a fake home in /tmp
-make lint     # pyflakes, bash -n, man --warnings
+make lint     # pyflakes, bash -n (zsh and fish too, if you have them), man --warnings
+make deb      # dist/download-archaeologist_VERSION_all.deb
 make demo     # re-records docs/demo.gif with vhs, from --demo
 ```

@@ -4,16 +4,18 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 from collections import defaultdict
 
-from . import __version__, i18n, last_words, moves, plan as planmod, strata, xdg
+from . import (__version__, i18n, last_words, moves, packages, plan as planmod, remind, rules as rulesmod, strata,
+               twins, xdg)
 from .i18n import _
 
 PROG = "download-archaeologist"
-EXIT_OK, EXIT_ERR, EXIT_USAGE = 0, 1, 2
+EXIT_OK, EXIT_ERR, EXIT_USAGE, EXIT_INTERRUPTED = 0, 1, 2, 130
 KIND_ORDER = ["document", "image", "audio", "video", "cad", "code", "archive", "installer", "other"]
 
 
@@ -51,6 +53,14 @@ def human(n: int) -> str:
     return f"{n:.1f} gb"
 
 
+def size(s: str) -> int:
+    """100mb, 1.5g, 700k or plain bytes. ValueError otherwise (argparse shows it)."""
+    m = re.fullmatch(r"(\d+(?:[.,]\d+)?)\s*([kmgt]?)i?b?", s.strip().lower())
+    if not m:
+        raise ValueError(s)
+    return int(float(m[1].replace(",", ".")) * 1024 ** " kmgt".index(m[2] or " "))
+
+
 def pad(s: str, width: int) -> str:
     return s + " " * max(1, width - len(s))
 
@@ -60,10 +70,20 @@ class Site:
     def __init__(self, home, demo=False):
         self.home, self.demo = home, demo
         self.dirs = xdg.user_dirs(home)
+        self._rules = None
 
     @property
     def downloads(self):
         return self.dirs["DOWNLOAD"]
+
+    @property
+    def rules(self):
+        if self._rules is None:                 # read when first needed: `undo` works whatever they say
+            self._rules = rulesmod.load(self.home)
+        return self._rules
+
+    def destination(self, find):
+        return planmod.destination(find, self.dirs, self.rules)
 
     def t(self, path):
         return xdg.tilde(path, self.home)
@@ -73,10 +93,15 @@ class Site:
 
 def cmd_dig(a, site):
     finds, folders, partial = strata.dig(site.downloads)
+    copies = twins.mark(finds)
     if a.json:
         say(json.dumps({"downloads": site.downloads, "folders": folders, "in_progress": partial,
                         "finds": [f.as_json() for f in finds]}, indent=2, ensure_ascii=False))
         return EXIT_OK
+    by_kind, by_rule = defaultdict(list), defaultdict(list)
+    for f in finds:
+        rule = rulesmod.match(f.name, site.rules)
+        (by_rule[rule] if rule else by_kind[f.kind]).append(f)
     say(bold(_("report_title", dir=site.t(site.downloads))))
     if not finds:
         say(_("empty_site"))
@@ -93,18 +118,26 @@ def cmd_dig(a, site):
     for name, _limit in strata.LAYERS:
         fs = by_layer.get(name, [])
         say("  " + pad(_("layer_" + name), 16) + pad(str(len(fs)), 8) + (human(sum(f.size for f in fs)) if fs else dim("·")))
-    say()
-    say(dim("  " + pad(_("col_kind"), 16) + pad(_("col_finds"), 8) + pad(_("col_size"), 11) + _("col_home")))
-    by_kind = defaultdict(list)
-    for f in finds:
-        by_kind[f.kind].append(f)
+
+    def heading(col):
+        say()
+        say(dim("  " + pad(_(col), 16) + pad(_("col_finds"), 8) + pad(_("col_size"), 11) + _("col_home")))
+    if by_kind:
+        heading("col_kind")
     for k in KIND_ORDER:
         fs = by_kind.get(k)
         if not fs:
             continue
-        to = planmod.destination(fs[0], site.dirs)
+        to = site.destination(fs[0])
         where = "→ " + site.t(to) if to else dim(_("stays"))
         say("  " + pad(_("kind_" + k), 16) + pad(str(len(fs)), 8) + pad(human(sum(f.size for f in fs)), 11) + where)
+    if by_rule:
+        heading("col_rule")
+    for r in dict.fromkeys(site.rules):
+        fs = by_rule.get(r)
+        if fs:
+            say("  " + pad(r.pattern, 16) + pad(str(len(fs)), 8) + pad(human(sum(f.size for f in fs)), 11) +
+                ("→ " + site.t(r.to) if r.to else dim(_("stays_by_rule"))))
     say()
     oldest = finds[0]
     words = last_words.of(oldest.path)
@@ -112,12 +145,17 @@ def cmd_dig(a, site):
     albums = [f for f in finds if f.photos]
     if albums:
         say(_("albums", n=len(albums), names=", ".join(f.name for f in albums[:3])))
-    steps, _stay = planmod.make(finds, site.dirs)
+    if copies:
+        say(_("copies", n=len(copies), size=human(sum(f.size for f in copies)),
+              names=", ".join(f.name for f in copies[:3]) + (" …" if len(copies) > 3 else "")))
+    steps, _stay = planmod.make(finds, site.dirs, rules=site.rules)
     old = sum(1 for f in finds if f.days >= 365)
     say()
     if steps:
         say(dim(_("next_sort", n=len(steps))))
     say(dim(_("next_interview", n=old) if old else _("next_interview_none")))
+    if copies:
+        say(dim(_("next_copies", n=len(copies))))
     return EXIT_OK
 
 
@@ -136,9 +174,17 @@ def _confirm(a, question=None):
     return ans in _("yes_answers").split(",")
 
 
+def _open_journal(site, what):
+    try:
+        return moves.Journal(site.home, what)
+    except OSError as e:
+        err(paint(_("journal_closed", path=site.t(moves.journal_path(site.home)), err=e.strerror or e), "31"))
+        return None
+
+
 def cmd_sort(a, site):
     finds, _folders, _partial = strata.dig(site.downloads)
-    steps, stay = planmod.make(finds, site.dirs, settle=a.settle)
+    steps, stay = planmod.make(finds, site.dirs, settle=a.settle, rules=site.rules)
     if not steps:
         say(_("nothing_to_sort"))
         return EXIT_OK
@@ -154,7 +200,7 @@ def cmd_sort(a, site):
             say("      " + f.name + dim(f"  · {_('days_short', d=f.days)}"))
         if len(fs) > len(shown):
             say("      " + dim(_("and_more", n=len(fs) - len(shown))))
-    young = sum(1 for f in stay if f.days < a.settle and planmod.destination(f, site.dirs))
+    young = sum(1 for f in stay if f.days < a.settle and site.destination(f))
     say()
     if young:
         say(dim(_("sort_young", n=young, d=a.settle)))
@@ -165,19 +211,29 @@ def cmd_sort(a, site):
     if not _confirm(a):
         say(_("cancelled"))
         return EXIT_OK
-    done, failed = [], []
-    for s in steps:
+    failed, interrupted = [], False
+    journal = _open_journal(site, "sort")
+    if not journal:
+        return EXIT_ERR
+    with journal:
         try:
-            done.append(moves.Entry(s.find.path, moves.move(s.find.path, s.to), "move"))
-        except (OSError, moves.Refused) as e:
-            failed.append((s.find, e))
-    moves.write_session(site.home, done, "sort")
-    say(paint(_("sorted", n=len(done)), "32"))
+            for s in steps:
+                try:
+                    journal.move(s.find.path, s.to)
+                except (OSError, moves.Refused) as e:
+                    failed.append((s.find, e))
+        except KeyboardInterrupt:
+            interrupted = True
+    if interrupted:
+        say()
+        say(_("sort_interrupted", n=journal.count, total=len(steps)))
+    else:
+        say(paint(_("sorted", n=journal.count), "32"))
     for f, e in failed:
         err(paint(_("move_failed", name=f.name, err=getattr(e, "strerror", None) or e), "31"))
-    if done:
+    if journal.count:
         say(dim(_("undo_hint")))
-    return EXIT_ERR if failed else EXIT_OK
+    return EXIT_INTERRUPTED if interrupted else EXIT_ERR if failed else EXIT_OK
 
 
 # ---------------------------------------------------------------- interview
@@ -190,14 +246,13 @@ def _exorcise(site, f):
     pdf = moves.free_name(os.path.dirname(f.path), os.path.splitext(f.name)[0] + ".pdf")
     if site.demo:
         say(dim(_("demo_exorcist", cmd=f"paper-exorcist -o '{os.path.basename(pdf)}' '{f.name}'")))
-        return None
+        return
     say(dim(_("exorcising", name=f.name)))
     r = subprocess.run([_paper_exorcist(), "-o", pdf, f.path])
     if r.returncode == 0 and os.path.exists(pdf):
         say(paint(_("exorcised", pdf=site.t(pdf)), "32"))
-        return pdf
-    err(_("exorcise_failed", rc=r.returncode))
-    return None
+    else:
+        err(_("exorcise_failed", rc=r.returncode))
 
 
 def _ask(prompt, keys):
@@ -211,27 +266,62 @@ def _ask(prompt, keys):
         say(dim(_("which_key", keys="/".join(keys))))
 
 
+def _twin_still_here(f, finds, where):
+    """Where an identical file still is, if there is one: burying this find would lose nothing."""
+    family = f.copy_of or f.name
+    for g in finds:
+        if g is not f and family in (g.name, g.copy_of) and os.path.exists(where.get(g.name, "")):
+            return where[g.name]
+    return None
+
+
 def cmd_interview(a, site):
+    site.rules                                      # a bad one stops us before the first question
     finds, _folders, _partial = strata.dig(site.downloads)
-    cands = [f for f in finds if f.days >= a.older_than]
+    twins.mark(finds)
+    where = {f.name: f.path for f in finds}         # where each find is now; the trashed ones drop out
+    if a.copies:
+        cands = [f for f in finds if f.copy_of]
+        if not cands:
+            say(_("no_copies"))
+            return EXIT_OK
+    else:
+        cands = [f for f in finds if f.days >= a.older_than]
+    if a.kind or a.larger_than:
+        cands = [f for f in cands if (not a.kind or f.kind in a.kind) and f.size >= (a.larger_than or 0)]
+        if not cands:
+            say(_("nobody_like_that") if a.copies else _("nobody_like_that_old", d=a.older_than))
+            return EXIT_OK
+    if a.larger_than:
+        cands.sort(key=lambda f: -f.size)           # it's about the space, so the biggest speak first
     if not cands:
         say(_("nobody_old", d=a.older_than))
         if a.older_than > 30 and finds:
             say(dim(_("nobody_old_hint", d=finds[0].days)))
         return EXIT_OK
-    say(bold(_("interview_title", n=len(cands), d=a.older_than)))
+    say(bold(_("copies_title", n=len(cands)) if a.copies else _("interview_title", n=len(cands), d=a.older_than)))
     say(dim(_("interview_keys")))
-    log, kept, trashed, skipped = [], 0, 0, 0
+    kept, trashed, skipped = 0, 0, 0
+    journal = _open_journal(site, "interview")
+    if not journal:
+        return EXIT_ERR
     try:
         for i, f in enumerate(cands, 1):
             if not os.path.exists(f.path):
                 continue
-            to = planmod.destination(f, site.dirs)
+            to = site.destination(f)
             say()
             say(f"{dim(f'[{i}/{len(cands)}]')} {bold(f.name)}")
             say("       " + dim(_("one_" + f.kind) + " · " + human(f.size) + " · " + _("untouched", d=f.days)))
             words = last_words.of(f.path)
             say("       " + (_("last_words", w=words) if words else dim(_("no_last_words"))))
+            if strata.ext_of(f.name) == "deb" and not site.demo:
+                have = packages.verdict(f.path)
+                if have:
+                    say("       " + _("installed_" + have[0], v=have[1]))
+            twin = _twin_still_here(f, finds, where)
+            if twin:
+                say("       " + _("has_twin", where=site.t(twin)))
             options = [("k", _("opt_keep_to", dir=site.t(to)) if to else _("opt_keep_here")),
                        ("t", _("opt_trash")), ("s", _("opt_skip")), ("o", _("opt_open"))]
             if f.photos and (_paper_exorcist() or site.demo):
@@ -247,9 +337,7 @@ def cmd_interview(a, site):
                         subprocess.Popen(["xdg-open", f.path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     continue
                 if choice == "p":
-                    pdf = _exorcise(site, f)
-                    if pdf:
-                        log.append(moves.Entry("", pdf, "made"))
+                    _exorcise(site, f)
                     continue                       # the zip still needs a verdict
                 break
             if choice == "q":
@@ -260,21 +348,23 @@ def cmd_interview(a, site):
                 continue
             try:
                 if choice == "k":
-                    log.append(moves.Entry(f.path, moves.move(f.path, to), "move"))
+                    where[f.name] = journal.move(f.path, to)
                     kept += 1
                     say("       " + paint(_("sent_home", dir=site.t(to)), "32"))
                 else:
-                    log.append(moves.Entry(f.path, moves.trash(f.path, site.home), "trash"))
+                    journal.trash(f.path)
+                    del where[f.name]
                     trashed += 1
                     say("       " + paint(_("buried"), "33"))
             except (OSError, moves.Refused) as e:
                 err("       " + paint(_("move_failed", name=f.name, err=getattr(e, "strerror", None) or e), "31"))
     except KeyboardInterrupt:
         say()
-    moves.write_session(site.home, [e for e in log if e.how != "made"], "interview")
+    finally:
+        journal.close()
     say()
     say(_("interview_done", kept=kept, trashed=trashed, skipped=skipped))
-    if any(e.how != "made" for e in log):
+    if journal.count:
         say(dim(_("undo_hint")))
     return EXIT_OK
 
@@ -302,6 +392,35 @@ def cmd_undo(a, site):
     return EXIT_OK if not skipped else EXIT_ERR
 
 
+# ---------------------------------------------------------------- remind
+
+def cmd_remind(a, site):
+    if a.weekly or a.stop:
+        if site.demo:
+            say(dim(_("demo_remind")))
+            return EXIT_OK
+        try:
+            if a.weekly:
+                remind.turn_on(site.home, i18n.lang(), a.older_than)
+                say(paint(_("remind_on"), "32"))
+            else:
+                say(_("remind_off") if remind.turn_off(site.home) else _("remind_was_off"))
+        except remind.NoTimer as e:
+            err(_(str(e)))
+            return EXIT_ERR
+        return EXIT_OK
+    old = [f for f in strata.dig(site.downloads)[0] if f.days >= a.older_than]
+    if not old:
+        if not a.notify:                            # no news isn't worth a notification
+            say(_("nobody_old", d=a.older_than))
+        return EXIT_OK
+    message = _("remind_count", n=len(old), size=human(sum(f.size for f in old)), d=a.older_than)
+    if not (a.notify and remind.notify(_("remind_title"), message + "\n" + _("remind_next"))):
+        say(message)                                # nobody at the desk: the timer's journal keeps it
+        say(dim(_("remind_next")))
+    return EXIT_OK
+
+
 # ---------------------------------------------------------------- parser
 
 def build_parser():
@@ -327,12 +446,22 @@ def build_parser():
     s.add_argument("--all", action="store_true", help=_("h_all"))
     s = cmd("interview", "c_interview")
     s.add_argument("--older-than", type=int, default=365, metavar="DAYS", help=_("h_older"))
+    s.add_argument("--copies", action="store_true", help=_("h_copies"))
+    s.add_argument("--kind", choices=KIND_ORDER, action="append", metavar="KIND",
+                   help=_("h_kind", kinds=", ".join(KIND_ORDER)))
+    s.add_argument("--larger-than", type=size, metavar="SIZE", help=_("h_larger"))
     s = cmd("undo", "c_undo")
     s.add_argument("-y", "--yes", action="store_true", help=_("h_yes"))
+    s = cmd("remind", "c_remind")
+    s.add_argument("--older-than", type=int, default=365, metavar="DAYS", help=_("h_older_remind"))
+    s.add_argument("--notify", action="store_true", help=_("h_notify"))
+    g = s.add_mutually_exclusive_group()
+    g.add_argument("--weekly", action="store_true", help=_("h_weekly"))
+    g.add_argument("--stop", action="store_true", help=_("h_stop"))
     return ap
 
 
-COMMANDS = {"dig": cmd_dig, "sort": cmd_sort, "interview": cmd_interview, "undo": cmd_undo}
+COMMANDS = {"dig": cmd_dig, "sort": cmd_sort, "interview": cmd_interview, "undo": cmd_undo, "remind": cmd_remind}
 
 
 def main(argv=None):
@@ -360,8 +489,11 @@ def main(argv=None):
         site = Site(os.path.expanduser("~"))
     try:
         return COMMANDS[a.cmd](a, site)
+    except rulesmod.BadRule as e:
+        err(_("bad_rule", path=site.t(rulesmod.rules_path(site.home)), line=e.line, text=e.text))
+        return EXIT_USAGE
     except KeyboardInterrupt:
-        return 130
+        return EXIT_INTERRUPTED
     except BrokenPipeError:
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return EXIT_OK

@@ -1,8 +1,13 @@
+import contextlib
+import io
 import json
 import os
+import re
 import tempfile
 import unittest
+from unittest import mock
 
+from download_archaeologist import cli, moves
 from tests.helpers import home_with, put, run_cli
 
 
@@ -56,6 +61,30 @@ class Cli(unittest.TestCase):
         self.assertTrue(os.path.exists(f"{self.dl}/syllabus.pdf"))
         self.assertIn("journal is empty", self.cli("undo", "--yes").stdout)
 
+    def test_sort_stopped_halfway_can_be_undone(self):
+        real, calls = moves.move, []
+
+        def second_one_is_interrupted(src, to):
+            if calls:
+                raise KeyboardInterrupt
+            calls.append(src)
+            return real(src, to)
+        out = io.StringIO()
+        with mock.patch.object(moves, "move", second_one_is_interrupted), mock.patch.dict(os.environ, HOME=self.home), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(cli.main(["sort", "--apply", "--yes", "--lang", "en"]), 130)
+        self.assertIn("1 of 2 finds had already gone home", out.getvalue())
+        self.assertFalse(os.path.exists(calls[0]))
+        self.assertIn("1 finds are back", self.cli("undo", "--yes").stdout)
+        self.assertTrue(os.path.exists(calls[0]))
+
+    def test_no_journal_no_dig(self):
+        put(f"{self.home}/.local/state/download-archaeologist", b"a file where the folder should be")
+        r = self.cli("sort", "--apply", "--yes")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("nothing moved", r.stderr)
+        self.assertTrue(os.path.exists(f"{self.dl}/syllabus.pdf"))
+
     def test_interview(self):
         r = self.cli("interview", stdin="k\nt\n")
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -75,6 +104,23 @@ class Cli(unittest.TestCase):
         r = self.cli("interview", "--older-than", "9999")
         self.assertIn("untouched for 9999 days", r.stdout)
         self.assertIn("500 days down", r.stdout)
+
+    def test_interview_by_kind_and_size(self):
+        put(f"{self.dl}/big.iso", b"x" * 3000, age=400)
+        put(f"{self.dl}/bigger.zip", b"x" * 5000, age=400)
+        asked = lambda *a: re.findall(r"\] (\S+)", self.cli("interview", *a, stdin="s\n" * 9).stdout)  # noqa: E731
+        self.assertEqual(asked("--kind", "installer"), ["big.iso", "setup.deb"])
+        self.assertEqual(asked("--larger-than", "2kb"), ["bigger.zip", "big.iso"])
+        self.assertEqual(asked("--kind", "installer", "--kind", "document", "--larger-than", "1"),
+                         ["big.iso", "syllabus.pdf", "setup.deb"])
+        self.assertIn("nothing like that", self.cli("interview", "--kind", "video").stdout)
+        r = self.cli("interview", "--larger-than", "huge", lang="tr")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("geçersiz değer: 'huge'", r.stderr)
+
+    def test_sizes(self):
+        self.assertEqual([cli.size(s) for s in ("700", "2k", "1.5 KB", "1,5g", "100MiB")],
+                         [700, 2048, 1536, 1610612736, 104857600])
 
     def test_turkish(self):
         r = self.cli(lang="tr")

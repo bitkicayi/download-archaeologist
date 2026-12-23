@@ -1,4 +1,4 @@
-.TH DOWNLOAD-ARCHAEOLOGIST 1 "2026-12-10" "download-archaeologist 0.1.0" "Kullanıcı Komutları"
+.TH DOWNLOAD-ARCHAEOLOGIST 1 "2026-12-22" "download-archaeologist 0.2.0" "Kullanıcı Komutları"
 .nh
 .ad l
 .SH AD
@@ -41,8 +41,8 @@ aynı programın kısa adıdır.
 .B dig
 Varsayılan.
 Kazı raporu: her katmanda (bu hafta, bu ay, bu yıl, daha eski) kaç buluntu
-olduğu, her türün boyutu ve nereye gideceği, en eski buluntu ve çoğu fotoğraf
-olan zip dosyaları.
+olduğu, her türün boyutu ve nereye gideceği, en eski buluntu, çoğu fotoğraf
+olan zip dosyaları ve bir başkasının birebir aynısı olan dosyalar.
 .B \-\-json
 onun yerine her buluntuyu yazar.
 .TP
@@ -70,7 +70,21 @@ En eskisinden başlayarak, en az
 gündür (varsayılan 365) dokunulmamış dosyalar, tek tek.
 Her biri önce son sözlerini söyler: bir pdf'in başlığı, bir belgenin başlığı ya
 da ilk paragrafı, bir tablonun sayfa adları, bir metin dosyasının ilk satırı, bir
-zip'in içindekiler, bir resmin boyutları.
+zip'in içindekiler, bir resmin boyutları ve çekildiği tarih, bir kitabın adı ve
+yazarı, bir mp3'ü kimin söylediği, bir .deb'in içindeki paket.
+Bir .deb, paketinin zaten kurulu olup olmadığını ve sürümünü de söyler.
+Birebir aynı bir dosya hâlâ duruyorsa yerini de söyler.
+.B \-\-copies
+adına ve yaşına bakmadan sadece bir başkasının birebir aynısı olan dosyaları
+sorgular.
+.BI \-\-kind " TÜR"
+tek bir türe indirir (document, image, audio, video, cad, code, archive,
+installer, other; daha fazlası için tekrarla),
+.BI \-\-larger\-than " BOYUT"
+en az o boyuttaki dosyalara
+.RB ( 100mb ,
+.BR 1.5g ),
+en büyükten başlayarak.
 Sonra:
 .B k
 saklar (klasörüne gönderir, klasörü yoksa yerinde bırakır),
@@ -99,6 +113,47 @@ Yerinde yeni bir dosya olan bir buluntu bir sonraki
 .BR undo 'yu
 bekler; bırakıldığı yerde artık olmayan bir buluntu (çöp boşaltılmış) geri
 gelemez ve unutulur.
+.TP
+.B remind
+En az
+.BI \-\-older\-than " GÜN"
+gündür (varsayılan 365) dokunulmamış kaç buluntu olduğunu tek satırda söyler,
+hiçbir şey taşımaz.
+.B \-\-notify
+bunu masaüstü bildirimi olarak söyler; hiç yoksa susar.
+.B \-\-weekly
+bunu her pazartesi 10:00'da ya da bilgisayar bir sonraki açılışında yapan bir
+systemd kullanıcı zamanlayıcısı kurar;
+.B \-\-stop
+onu kaldırır.
+.SH KURALLAR
+.I ~/.config/download\-archaeologist/rules
+bir adın nereye gideceğini türünden önce söyler.
+Her satırda bir kural, ilk uyan kazanır;
+.B #
+yorum başlatır:
+.PP
+.nf
+.RS
+*fatura* \-> ~/Belgeler/faturalar
+*.ino    \-> ~/Arduino
+*.iso    \-> stay
+.RE
+.fi
+.PP
+Sol taraf dosya adının tamamı için bir kabuk kalıbıdır
+.RB ( * ,
+.BR ? ,
+.BR [abc] );
+büyük küçük harf fark etmez.
+Sağ taraf
+.B ~/
+ya da
+.B /
+ile başlayan bir klasör ya da
+.BR stay 'dir
+(kalır).
+İkisi de olmayan bir satır, hiçbir şey taşınmadan programı durdurur.
 .SH ORTAK SEÇENEKLER
 .TP
 .BR \-\-lang " {" en | tr }
@@ -114,7 +169,7 @@ tamam,
 .B 1
 bir taşıma ya da geri alma başarısız oldu,
 .B 2
-kullanım hatası.
+kullanım hatası ya da anlamsız bir kural.
 .SH ORTAM
 .TP
 .B DA_LANG
@@ -135,8 +190,17 @@ Renkleri kapatır.
 .I ~/.config/user\-dirs.dirs
 İndirilenler, belgeler, resimler, müzik ve videolar klasörlerinin yeri.
 .TP
+.I ~/.config/download\-archaeologist/rules
+Yazdıysan, kendi kuralların.
+.TP
 .I ~/.local/state/download\-archaeologist/journal.jsonl
-Saha günlüğü: her çalıştırma için bir satır, içinde her taşıma.
+Saha günlüğü: her taşıma için bir satır, taşındığı anda yazılır; yarıda kesilen
+bir çalıştırma da geri alınabilir.
+.TP
+.I ~/.config/systemd/user/download\-archaeologist\-remind.timer
+İstediysen haftalık hatırlatma,
+.I .service
+dosyasıyla birlikte.
 .TP
 .I ~/.local/share/Trash
 Çöpe atılan buluntuların gittiği yer, her biri

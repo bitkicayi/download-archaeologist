@@ -3,6 +3,7 @@ file manager's trash can restore it), and write every move down so `undo` can pu
 from __future__ import annotations
 
 import datetime
+import errno
 import json
 import os
 import shutil
@@ -39,8 +40,23 @@ def _move(src: str, dst: str):
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     try:
         os.rename(src, dst)                     # same filesystem: atomic, keeps every timestamp
-    except OSError:
-        shutil.move(src, dst)                   # another disk: copy2 keeps mtime, then removes the source
+    except OSError as e:
+        if e.errno != errno.EXDEV:
+            raise
+        _move_across(src, dst)
+
+
+def _move_across(src: str, dst: str):
+    """To another disk: copied under a temporary name first, so an interrupted copy never passes for the file."""
+    half = f"{dst}.{os.getpid()}.part"
+    try:
+        shutil.copy2(src, half)                 # keeps the timestamps
+        os.rename(half, dst)
+    except BaseException:                       # ctrl+c too
+        if os.path.lexists(half):
+            os.unlink(half)
+        raise
+    os.unlink(src)
 
 
 def move(src: str, directory: str) -> str:
@@ -71,7 +87,7 @@ def trash(path: str, home: str) -> str:
         dst = os.path.join(files, cand)
         try:
             _move(path, dst)
-        except Exception:
+        except BaseException:
             os.unlink(os.path.join(info, cand + ".trashinfo"))
             raise
         return dst
@@ -91,55 +107,125 @@ def journal_path(home: str) -> str:
     return os.path.join(xdg.state_dir(home), "journal.jsonl")
 
 
-def write_session(home: str, entries: list[Entry], what: str):
-    if not entries:
-        return
-    os.makedirs(xdg.state_dir(home), exist_ok=True)
-    with open(journal_path(home), "a", encoding="utf-8") as f:
-        f.write(json.dumps({"time": int(time.time()), "what": what, "entries": [asdict(e) for e in entries]},
-                           ensure_ascii=False) + "\n")
+class Journal:
+    """One run's page in the field journal. Every move is written down as it happens, one line each, so a
+    run that is cut short (ctrl+c, a closed terminal, a power cut) can still be undone.
+    Opened before anything moves: if the journal can't be written, nothing should."""
+    def __init__(self, home: str, what: str):
+        self.home, self.what, self.id = home, what, f"{time.time_ns()}-{os.getpid()}"
+        self.time, self.count = int(time.time()), 0
+        os.makedirs(xdg.state_dir(home), exist_ok=True)
+        self._f = open(journal_path(home), "a+b", buffering=0)
+        if self._f.seek(0, os.SEEK_END):
+            self._f.seek(-1, os.SEEK_END)
+            if self._f.read(1) != b"\n":         # the last run died mid-line: don't write onto its half
+                self._f.write(b"\n")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        self.close()
+
+    def close(self):
+        self._f.close()
+
+    def write(self, entry: Entry):
+        line = {"id": self.id, "time": self.time, "what": self.what, "entries": [asdict(entry)]}
+        raw = json.dumps(line, ensure_ascii=False).encode("utf-8", "surrogateescape") + b"\n"
+        end = self._f.seek(0, os.SEEK_END)
+        try:
+            if self._f.write(raw) != len(raw):
+                raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+            os.fsync(self._f.fileno())
+        except OSError:
+            self._f.truncate(end)               # no half lines
+            raise
+        self.count += 1
+
+    def _done(self, src: str, dst: str, how: str) -> str:
+        try:
+            self.write(Entry(src, dst, how))
+        except OSError:                         # disk full: a move nobody wrote down didn't happen
+            _put_back(Entry(src, dst, how), self.home)
+            raise
+        return dst
+
+    def move(self, src: str, directory: str) -> str:
+        return self._done(src, move(src, directory), "move")
+
+    def trash(self, path: str) -> str:
+        return self._done(path, trash(path, self.home), "trash")
+
+
+def _read_journal(home: str) -> tuple[list[dict], list[str]]:
+    """(sessions, oldest first; lines nobody can read). One bad line hides only itself."""
+    by_id: dict[str, dict] = {}
+    broken = []
+    try:
+        with open(journal_path(home), encoding="utf-8", errors="surrogateescape") as f:
+            lines = [line.rstrip("\n") for line in f if line.strip()]
+    except OSError:
+        return [], []
+    for n, line in enumerate(lines):
+        try:
+            s = json.loads(line)
+            entries = [asdict(Entry(**e)) for e in s["entries"]]
+            key = s.get("id") or f"line {n}"    # 0.1.0 wrote a whole run on one line, without an id
+            page = by_id.setdefault(key, {"id": key, "time": s["time"], "what": s["what"], "entries": []})
+        except (ValueError, KeyError, TypeError, AttributeError):
+            broken.append(line)
+            continue
+        page["entries"] += entries
+    return list(by_id.values()), broken
 
 
 def sessions(home: str) -> list[dict]:
-    try:
-        with open(journal_path(home), encoding="utf-8") as f:
-            return [json.loads(line) for line in f if line.strip()]
-    except (OSError, json.JSONDecodeError):
-        return []
+    return _read_journal(home)[0]
+
+
+def _put_back(e: Entry, home: str):
+    _move(e.dst, e.src)
+    if e.how == "trash":
+        try:
+            os.unlink(os.path.join(xdg.trash_dir(home), "info", os.path.basename(e.dst) + ".trashinfo"))
+        except OSError:
+            pass
 
 
 def undo_last(home: str) -> tuple[list[Entry], list[tuple[Entry, str]], dict | None]:
     """Puts the last session's finds back where they were found, newest move first.
-    Returns (restored, skipped with a reason, the session). The session leaves the journal
-    only when everything in it came back."""
-    all_ = sessions(home)
+    Returns (restored, skipped with a reason, the session). What came back leaves the journal, even
+    if the undo itself is interrupted halfway."""
+    all_, broken = _read_journal(home)
     if not all_:
         return [], [], None
     last = all_[-1]
     restored, skipped = [], []
-    for raw in reversed(last["entries"]):
-        e = Entry(**raw)
-        if not os.path.lexists(e.dst):
-            skipped.append((e, "gone"))
-            continue
-        if os.path.lexists(e.src):
-            skipped.append((e, "taken"))
-            continue
-        _move(e.dst, e.src)
-        if e.how == "trash":
-            info = os.path.join(xdg.trash_dir(home), "info", os.path.basename(e.dst) + ".trashinfo")
-            try:
-                os.unlink(info)
-            except OSError:
-                pass
-        restored.append(e)
-    # "taken" stays in the journal: free the spot and undo again. "gone" can never come back (the trash
+    # "taken" and "failed" stay in the journal: fix it and undo again. "gone" can never come back (the trash
     # was emptied, or it was moved by hand), so it leaves, and the next undo reaches the session before.
-    waiting = [asdict(e) for e, why in reversed(skipped) if why == "taken"]
-    rest = all_[:-1] + ([dict(last, entries=waiting)] if waiting else [])
-    tmp = journal_path(home) + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        for s in rest:
-            f.write(json.dumps(s, ensure_ascii=False) + "\n")
-    os.replace(tmp, journal_path(home))
+    waiting = [Entry(**raw) for raw in last["entries"]]
+    try:
+        for e in reversed(list(waiting)):
+            if not os.path.lexists(e.dst):
+                skipped.append((e, "gone"))
+                waiting.remove(e)
+                continue
+            if os.path.lexists(e.src):
+                skipped.append((e, "taken"))
+                continue
+            try:
+                _put_back(e, home)
+            except (OSError, Refused):
+                skipped.append((e, "failed"))
+                continue
+            waiting.remove(e)
+            restored.append(e)
+    finally:
+        rest = all_[:-1] + ([dict(last, entries=[asdict(e) for e in waiting])] if waiting else [])
+        tmp = journal_path(home) + ".tmp"
+        with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
+            for line in broken + [json.dumps(s, ensure_ascii=False) for s in rest]:
+                f.write(line + "\n")
+        os.replace(tmp, journal_path(home))
     return restored, skipped, last

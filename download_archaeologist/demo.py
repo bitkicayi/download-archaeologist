@@ -6,6 +6,7 @@ from __future__ import annotations
 import io
 import os
 import shutil
+import tarfile
 import tempfile
 import time
 import zipfile
@@ -33,6 +34,18 @@ def _png(w=64, h=64) -> bytes:
             + b"\x08\x02\x00\x00\x00" + b"\0" * 3000)
 
 
+def _deb(control: str) -> bytes:
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+        info = tarfile.TarInfo("./control")
+        info.size = len(control.encode())
+        tar.addfile(info, io.BytesIO(control.encode()))
+    out = b"!<arch>\n"
+    for name, data in (("debian-binary", b"2.0\n"), ("control.tar.gz", buf.getvalue()), ("data.tar.gz", b"")):
+        out += f"{name:<16}{0:<12}{0:<6}{0:<6}{100644:<8}{len(data):<10}`\n".encode() + data + b"\n" * (len(data) % 2)
+    return out
+
+
 def _photo_zip(n: int) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
@@ -53,7 +66,8 @@ FILES = [
     ("lecture-photos.zip", 390, lambda: _photo_zip(23)),
     ("Screenshot from 2025-03-02 22-14-51.png", 390, lambda: _png(1920, 1080)),
     ("motor_mount_v3.stl", 380, lambda: b"solid motor_mount\n" + b"\0" * 60000),
-    ("discord-0.0.71.deb", 370, lambda: b"!<arch>\n" + b"\0" * 80000),
+    ("discord-0.0.71.deb", 370, lambda: _deb(
+        "Package: discord\nVersion: 0.0.71\nDescription: Chat for Communities and Friends\n")),
     ("notes.txt", 200, lambda: "TODO: ask about the robot arm's gear ratio before friday\n".encode()),
     ("ALES-2026-cikmis-sorular.pdf", 41, lambda: _pdf("ALES 2026 Cikmis Sorular ve Cozumler")),
     ("wedding-invitation.pdf", 33, lambda: _pdf("You are invited")),

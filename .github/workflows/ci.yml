@@ -12,7 +12,7 @@ jobs:
       - name: summon the dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends python3-pyflakes groff-base man-db
+          sudo apt-get install -y --no-install-recommends python3-pyflakes groff-base man-db zsh fish
       - name: lint
         run: make lint
       - name: test
@@ -23,3 +23,24 @@ jobs:
           DA_LANG=en /tmp/da/bin/download-archaeologist --demo | grep -q "17 finds"
           make uninstall PREFIX=/tmp/da
           test -z "$(find /tmp/da -type f)"
+      - name: the package goes in and out too
+        run: |
+          make deb
+          sudo apt-get install -y ./dist/*.deb
+          DA_LANG=en archaeologist --demo | grep -q "17 finds"
+          sudo apt-get purge -y download-archaeologist
+          test ! -e /usr/lib/download-archaeologist
+
+  pythons:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: test
+        run: make test
